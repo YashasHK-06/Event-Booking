@@ -229,3 +229,82 @@ footer{background:#0e0e0e;border-top:1px solid #302b2b}
 @media(prefers-reduced-motion:reduce){.city-moving,.editorial-heading,.editorial-image{animation:none!important;transform:none!important}}
 
 .editorial-poster{width:100%;height:100%;padding:clamp(12px,2vw,24px);display:flex;align-items:flex-start;justify-content:space-between;gap:20px;background:linear-gradient(145deg,#350a10,#141212);color:#f1eae0;text-align:left;overflow-wrap:anywhere}.editorial-poster strong{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:clamp(1.45rem,2.8vw,3.5rem);line-height:.95}.editorial-poster>span:last-child{font-size:.65rem;color:#b7a99d}.detail-hero .editorial-poster{align-items:flex-end;justify-content:center;padding-right:8%;opacity:.5}.detail-hero .editorial-poster strong{max-width:40%;font-size:clamp(2rem,5vw,5rem)}
+
+/* Theme and city hero */
+:root{--paper:#fff;--ink:#171313;--surface:#fff;--secondary:#f7f5f2;--line:#e2dcd6;--muted:#68605c;--accent:#781321;background:var(--paper);color:var(--ink);color-scheme:light}
+:root[data-theme="dark"]{--paper:#0e0e0e;--ink:#f1eae0;--surface:#1c1919;--secondary:#141212;--line:#302b2b;--muted:#a39c94;color-scheme:dark}
+body{background:var(--paper);color:var(--ink)}
+.navbar{background:var(--paper);color:var(--ink);border-color:var(--line)}
+.navlinks button,.navlinks button:hover,.city-select{color:var(--ink)}
+.city-select select{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.navlinks.open{background:var(--paper)}
+.icon-action{display:grid;place-items:center;min-width:36px;min-height:40px;padding:6px;color:var(--ink)}
+.location-message{padding:8px 5vw;background:var(--secondary);color:var(--muted);font-size:.8rem}
+.city-hero{position:relative;display:grid;place-items:center;isolation:isolate;min-height:clamp(380px,52vw,690px);padding:clamp(30px,7vw,90px) 18px 52px;background:var(--secondary);overflow:hidden}
+.city-hero-media{position:absolute;inset:0;display:grid;place-items:center;z-index:-2}
+.city-hero-media img{display:block;width:100%;height:100%;max-height:690px;object-fit:contain;object-position:center;animation:hero-appear .65s ease-out both}
+@keyframes hero-appear{from{opacity:0}to{opacity:1}}
+.city-hero:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(255,255,255,.24),rgba(255,255,255,.42),rgba(255,255,255,.24))}
+.city-hero-content{text-align:center;max-width:1100px;padding:22px 18px;position:relative;color:#171313;text-shadow:0 1px 18px #ffffffd9}
+.city-hero-content h1{font-size:clamp(3rem,8vw,7.4rem);line-height:.96;margin:18px 0 24px}
+.city-hero-content h1 em{font-weight:400;color:#781321}
+.city-hero-content>p:not(.eyebrow){max-width:540px;margin:0 auto 22px;font-weight:600}
+.city-hero-content .button{text-shadow:none}
+.hero-credit{position:absolute;right:12px;bottom:12px;padding:5px 8px;background:#ffffffe8;color:#292323;font-size:.63rem;max-width:calc(100% - 24px)}
+.hero-credit a{text-decoration:underline}
+[data-theme="dark"] .city-hero:after{background:linear-gradient(90deg,#0e0e0e33,#0e0e0e66,#0e0e0e33)}
+[data-theme="dark"] .city-hero-content{color:#fff;text-shadow:0 1px 16px #000}
+[data-theme="dark"] .city-hero-content h1 em{color:#f1eae0}
+[data-theme="dark"] .hero-credit{background:#141212e6;color:#f1eae0}
+.event-section{border-color:var(--line);scroll-margin-top:90px}
+.catalogue-search,.catalogue-sidebar details,.panel,.stats>div,.digital-ticket,.seat-picker,.upload{background:var(--surface);border-color:var(--line)}
+.catalogue-sidebar{border-color:var(--line)}
+.catalogue-sidebar .section-top{align-items:center;margin-bottom:4px}
+.catalogue-sidebar details{border:1px solid var(--line);padding:12px;display:grid;gap:10px}
+.catalogue-sidebar summary{font-weight:600;font-size:.85rem;cursor:pointer;margin-bottom:10px}
+.catalogue-sidebar details label{margin:8px 0}
+.filter-chips{display:flex;flex-wrap:wrap;gap:5px}
+.filter-chips button{border:1px solid var(--line);color:var(--ink);font-size:.72rem;padding:6px 8px}
+.filter-chips button.selected{background:var(--accent);color:white;border-color:var(--accent)}
+input:not([type=checkbox]),select,textarea{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.categories button,.switch button,.stand-buttons button,.button.secondary{color:var(--ink);border-color:var(--line)}
+.categories button.selected,.switch button.selected,.stand-buttons button.selected{background:var(--accent);color:#fff;border-color:var(--accent)}
+.button.secondary:hover:not(:disabled){background:var(--secondary);color:var(--ink)}
+.muted,.stats span,.venue-list span,.seat-picker .section-top>span,.seat-key{color:var(--muted)}
+.notice{background:#fcf0ed;color:#713529;border-color:#e8c4ba}
+[data-theme="dark"] .notice{background:#350a10;color:#f1eae0;border-color:#781321}
+.seat-picker .seat{background:#a82d40;color:#fff;border:1px solid #832133;border-bottom:4px solid #6e1828;border-radius:6px 6px 3px 3px;min-height:40px}
+.seat-picker .seat.chosen{background:#eee5d5;color:#53202b;border-color:#a97b83}
+.seat-picker .seat.taken{background:#717e90;color:#fff;border-color:#526171;opacity:.7}
+.seat-picker .seat:hover:not(:disabled){outline:2px solid var(--accent);outline-offset:2px}
+.stand-open{display:grid;gap:10px}
+.seat-grid{background:var(--secondary);padding:12px;border-radius:8px}
+.site-footer{display:flex;flex-direction:column;align-items:center;gap:22px;background:var(--secondary);color:var(--ink);border-color:var(--line)}
+.footer-brand-line{display:flex;align-items:center;gap:20px;width:100%}
+.footer-brand-line:before,.footer-brand-line:after{content:"";height:1px;background:var(--line);flex:1}
+.footer-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:22px}
+.footer-links a{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-size:.83rem}
+.footer-links a:hover{text-decoration:underline}
+.site-footer small{color:var(--muted);text-align:center;border:0;padding:0}
+/* Printed ticket composition: no downloaded assets */
+.ticket-showcase{background:#141212;color:#f1eae0;border-color:#302b2b}
+.ticket-composition{position:relative;aspect-ratio:1.48;width:100%;max-width:700px;isolation:isolate;color:#f1eae0;overflow:visible;min-width:0}
+.ticket-lines{position:absolute;width:100%;height:100%;inset:0;z-index:-1;pointer-events:none}
+.print-ticket{position:absolute;display:grid;grid-template-columns:minmax(0,1fr) 24%;width:75%;height:42%;min-height:0;box-shadow:0 8px 18px #0004;transform:rotate(var(--angle));transition:transform .18s ease;isolation:isolate}
+.print-music{--angle:4deg;--from:translate(8%,-10%) rotate(9deg);background:#f1eae0;color:#781321;top:4%;right:2%;z-index:2}
+.print-sport{--angle:-5deg;--from:translate(-8%,10%) rotate(-10deg);background:#781321;color:#f1eae0;bottom:4%;left:2%;z-index:3}
+.print-main{position:relative;padding:6% 7%;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.print-brand{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(12px,1.7vw,24px);line-height:1;z-index:1}
+.print-main strong{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(23px,4vw,64px);line-height:.82;letter-spacing:-.04em;font-weight:400;z-index:1}
+.print-note{font-size:clamp(5px,.55vw,9px);letter-spacing:.08em;z-index:1}
+.print-art{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.print-stub{border-left:1px dashed currentColor;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:7% 5%;overflow:hidden}
+.print-stub>span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:clamp(6px,.7vw,11px);letter-spacing:.08em;white-space:nowrap;font-weight:700}
+.print-barcode{height:17%;width:68%;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 5px,transparent 5px 8px);opacity:.75}
+.print-stub small{font-size:clamp(5px,.55vw,9px);letter-spacing:.08em}
+.tickets-enter .print-ticket{animation:ticket-arrive .9s cubic-bezier(.17,.72,.24,1) 0ms both}
+@keyframes ticket-arrive{from{transform:var(--from);opacity:0}to{transform:rotate(var(--angle));opacity:1}}
+@media(hover:hover){.print-ticket:hover{transform:translateY(-4px) rotate(var(--angle));box-shadow:0 12px 24px #0005}}
+@media(max-width:800px){.ticket-composition{margin:0 auto;max-width:570px}.print-main strong{font-size:clamp(27px,6vw,56px)}.print-brand{font-size:clamp(13px,2.7vw,22px)}.print-stub>span{font-size:clamp(7px,1.3vw,10px)}.print-note,.print-stub small{font-size:clamp(5px,1vw,8px)}}
+@media(max-width:470px){.nav-end{gap:2px}.icon-action{min-width:28px;padding:3px}.icon-action svg{width:15px}.navbar .brand{font-size:1.3rem!important}.city-select select{width:77px}.city-hero{min-height:400px;padding:32px 8px 48px}.city-hero-content h1{font-size:clamp(2.4rem,10vw,3.5rem)}.city-hero-content>p:not(.eyebrow){font-size:.85rem}.print-ticket{width:77%;height:43%}.print-main strong{font-size:clamp(24px,7vw,38px)}.print-stub>span{font-size:6px}.ticket-composition{aspect-ratio:1.28}.print-music{--from:translate(3%,-4%) rotate(6deg)}.print-sport{--from:translate(-3%,4%) rotate(-7deg)}}
+@media(prefers-reduced-motion:reduce){.tickets-enter .print-ticket,.city-hero-media img{animation:none!important;opacity:1}.print-ticket{transition:none}}
