@@ -43,3 +43,6 @@ All 12 existing city options now have landmark images and individual cultural co
 
 ## Interface update
 AfterHours uses a light default theme, optional saved dark theme, permission-based browser location, a non-cropped city hero, promotional CSS tickets, and a focused stand seat picker. External event inventory is not sold by this application. Existing MongoDB database and API contracts remain unchanged. City images remain remote Commons assets; actual browser loading performance has not yet been measured.
+
+
+The 12 city thumbnails are now bundled locally (250–500px source copies) with a progressive remote high-resolution enhancement. The full image is retained using contain sizing. Source metadata is in CityIntro.tsx. Published BCCI fixtures and two Novarace running listings were added on 11 December 2026; actual ticket sale status is not confirmed and dates can change. External provider credentials are still needed for broad live ingestion. No claim of an exhaustive live catalogue is made.
