@@ -37,7 +37,7 @@ export type ApiEvent = {
   id: string; code: string; title: string; description: string; category: string; city: string;
   venueId: string | null; venueName: string | null; isStadium: boolean; startsAt: string;
   priceMinor: number; currency: string; totalSeats: number; availableSeats: number;
-  imageUrl: string | null; status: "draft" | "published"; isDemo: boolean; externalUrl?: string; externalSource?: string;
+  imageUrl: string | null; status: "draft" | "published"; isDemo: boolean; externalUrl?: string; externalSource?: string; dateOnly?: boolean; endDate?: string; verifiedAt?: string;
 };
 export type ApiBooking = {
   id: string; eventId: string; quantity: number; unitPriceMinor: number; totalMinor: number;

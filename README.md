@@ -20,3 +20,9 @@ City photographs from Wikimedia Commons: Vidhana Soudha (Rameshng, CC BY-SA 3.0)
 
 ## My AI Usage
 Lovable generated the initial design tokens, SQL schema, REST contract, domain tests and API scaffolding. ChatGPT recovered and adapted that source, implemented the React/Express application, and migrated the active API to MongoDB. Original Lovable revision 17319f887358da0d71e6c6c923254a53150debef is preserved in part under reference/lovable; its original Git history was not exported. No fabricated TDD history is intended. Original prompt histories must be exported before assessment submission. Test claims require actual execution; MongoDB integration and browser verification remain pending.
+
+## Catalogue sources and verification
+Nine factual public listings checked on 11 December 2026 are stored with original source URLs in src/lib/curated.ts. They are dated listings, not live inventory. External prices remain unknown unless supplied by a configured provider; no external ticket purchase occurs on Eventora. The Ticketmaster Discovery adapter requires an API key. No permission to reproduce official posters or to sell BookMyShow/District inventory has been obtained.
+
+## Seat plan tests
+On 11 December 2026, the four seat-plan tests were executed locally against copies of the red stub and green implementation: 4 failures against the stub, 4 passes against the implementation. These were retrospective checks of the committed revisions; the red commit's earlier assertion of execution before commit was premature. The tests cover ID stability, exact selection, unavailable and duplicate seats, and automatic assignment. Database concurrency and browser end-to-end tests remain pending.
