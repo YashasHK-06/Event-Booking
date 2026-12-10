@@ -1,0 +1,29 @@
+import type {ApiEvent,ApiBooking} from "./api/contract";
+import {chooseSeats} from "./domain/seat-plan.mjs";
+import {isEventBookable} from "./domain/booking-rules";
+const KEY="afterhours-simulated-bookings-v1";
+export function readSimulation():ApiBooking[]{try{const v=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(v)?v:[]}catch{return []}}
+function save(rows:ApiBooking[]){localStorage.setItem(KEY,JSON.stringify(rows))}
+export function simulationBase(e:ApiEvent):ApiEvent{
+ if(!e.externalUrl)return e;
+ const sport=["Sports","Cricket","Football","Hockey"].includes(e.category);
+ const capacity=sport?1440:e.category==="Festival"?800:200;
+ const samplePrice=sport?149900:e.category==="Festival"?249900:e.category==="Music"?129900:e.category==="Marathons"?79900:49900;
+ return {...e,isStadium:sport,totalSeats:capacity,availableSeats:capacity,priceMinor:samplePrice,currency:"INR",description:"Explore this published event in the AfterHours booking simulation. Ticket prices, seats and availability are sample data, not official inventory."};
+}
+export function simulationOccupied(e:ApiEvent,rows:ApiBooking[]=readSimulation()){return rows.filter(b=>b.eventId===e.id&&b.status==="confirmed").flatMap(b=>b.seatIds||[])}
+export function simulationEvent(e:ApiEvent,rows:ApiBooking[]=readSimulation()):ApiEvent{
+ const base=simulationBase(e);
+ const used=rows.filter(b=>b.eventId===base.id&&b.status==="confirmed").reduce((n,b)=>n+b.quantity,0);
+ return {...base,availableSeats:Math.max(0,base.availableSeats-used)};
+}
+export function reserveSimulation(raw:ApiEvent,quantity:number,requested?:string[]){
+ const rows=readSimulation(),base=simulationBase(raw),current=simulationEvent(base,rows);
+ if(!isEventBookable(base))throw Error("This event has already started.");
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>current.availableSeats)throw Error("Not enough available tickets.");
+ const seats=chooseSeats(base.totalSeats,simulationOccupied(base,rows),quantity,requested);
+ const id=crypto.randomUUID();
+ const booking:ApiBooking={id,eventId:base.id,quantity,unitPriceMinor:base.priceMinor,totalMinor:base.priceMinor*quantity,currency:base.currency,status:"confirmed",ticketRef:"SIM-"+id.slice(0,8).toUpperCase(),createdAt:new Date().toISOString(),cancelledAt:null,event:base,seatIds:seats};
+ save([booking,...rows]);return booking;
+}
+export function cancelSimulation(id:string){const rows=readSimulation(),b=rows.find(x=>x.id===id);if(!b||b.status!=="confirmed")throw Error("Booking is not available.");if(!b.event||!isEventBookable(b.event))throw Error("This event has started.");save(rows.map(x=>x.id===id?{...x,status:"cancelled",cancelledAt:new Date().toISOString()}:x))}

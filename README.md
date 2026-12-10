@@ -46,3 +46,7 @@ AfterHours uses a light default theme, optional saved dark theme, permission-bas
 
 
 The 12 city thumbnails are now bundled locally (250–500px source copies) with a progressive remote high-resolution enhancement. The full image is retained using contain sizing. Source metadata is in CityIntro.tsx. Published BCCI fixtures and two Novarace running listings were added on 11 December 2026; actual ticket sale status is not confirmed and dates can change. External provider credentials are still needed for broad live ingestion. No claim of an exhaustive live catalogue is made.
+
+
+## Dark interface and booking simulation
+The site is dark-only. The city hero fills the viewport with a blurred cover backdrop and an uncropped foreground image, animated for 2.5 seconds. This is a photograph-based motion effect, not live footage. Media credits are in the footer. The browser-local simulation stores sample reservations in localStorage, assigns seat IDs, decrements available inventory, and restores seats on cancellation. Imported real-event listings use explicitly simulated prices and capacities; they are not official sales or verified availability. The MongoDB-backed path remains separate and requires configuration. Browser-local storage is not a substitute for persistent database requirements in the assessment.
