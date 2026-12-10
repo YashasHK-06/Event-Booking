@@ -1,7 +1,7 @@
 import {MongoClient, type Db} from "mongodb";
 import bcrypt from "bcryptjs";
 import {randomUUID} from "node:crypto";
-import {demos} from "../src/lib/demo";
+import {demos} from "../src/lib/demo.js";
 let connection:Promise<{client:MongoClient;db:Db}>|undefined;
 export function database(){
  if(!process.env.MONGODB_URI||!process.env.JWT_SECRET||process.env.JWT_SECRET.length<32)throw new Error("MongoDB or signing secret not configured");

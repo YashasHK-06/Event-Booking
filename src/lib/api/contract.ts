@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeEventCode } from "@/lib/domain/booking-rules";
+import { normalizeEventCode } from "../domain/booking-rules.js";
 
 const wholePositive = z.number().int().positive();
 
