@@ -25,7 +25,7 @@ export const eventInputSchema = z.object({
 });
 export type EventInput = z.infer<typeof eventInputSchema>;
 
-export const bookSchema = z.object({ tickets: wholePositive });
+export const bookSchema = z.object({ tickets: wholePositive, seatIds: z.array(z.string()).max(1000).optional() });
 export const addSeatsSchema = z.object({ seats: wholePositive });
 export const authSchema = z.object({
   email: z.string().email(),
@@ -37,12 +37,12 @@ export type ApiEvent = {
   id: string; code: string; title: string; description: string; category: string; city: string;
   venueId: string | null; venueName: string | null; isStadium: boolean; startsAt: string;
   priceMinor: number; currency: string; totalSeats: number; availableSeats: number;
-  imageUrl: string | null; status: "draft" | "published"; isDemo: boolean;
+  imageUrl: string | null; status: "draft" | "published"; isDemo: boolean; externalUrl?: string; externalSource?: string;
 };
 export type ApiBooking = {
   id: string; eventId: string; quantity: number; unitPriceMinor: number; totalMinor: number;
   currency: string; status: "confirmed" | "cancelled"; ticketRef: string; createdAt: string;
-  cancelledAt: string | null; event: ApiEvent | null;
+  cancelledAt: string | null; event: ApiEvent | null; seatIds?: string[];
 };
 export type ApiVenue = { id: string; name: string; city: string; address: string; capacity: number; isStadium: boolean };
 

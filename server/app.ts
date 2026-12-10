@@ -1,46 +1,49 @@
 import express from "express";
-import { matchRoute } from "./route-match.mjs";
-import { authenticate, fail, json } from "@/lib/api/http.server";
-import {handlers as register} from "./routes/auth/register";
-import {handlers as login} from "./routes/auth/login";
-import {handlers as me} from "./routes/auth/me";
-import {handlers as events} from "./routes/events/index";
-import {handlers as search} from "./routes/events/search";
-import {handlers as event} from "./routes/events/$id/index";
-import {handlers as book} from "./routes/events/$id/book";
-import {handlers as addSeats} from "./routes/events/$id/add-seats";
-import {handlers as mine} from "./routes/bookings/me";
-import {handlers as cancel} from "./routes/bookings/$id/cancel";
-import {handlers as venues} from "./routes/venues";
-import {handlers as analytics} from "./routes/admin/analytics";
-import {handlers as upload} from "./routes/media/upload";
-import {handlers as media} from "./routes/media/$";
-type Handler=(input:{request:Request;params:Record<string,string>})=>Promise<Response>;
-const routes:Record<string,Record<string,Handler>>={register,login,me,events,search,event,book,addSeats,mine,cancel,venues,analytics,upload,media,discover:{GET:search.GET}} as unknown as Record<string,Record<string,Handler>>;
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import {randomUUID} from "node:crypto";
+import {Binary} from "mongodb";
+import {database} from "./mongo";
+import {eventInputSchema,bookSchema,addSeatsSchema,authSchema} from "../src/lib/api/contract";
+import {seatIds,chooseSeats} from "../src/lib/domain/seat-plan.mjs";
+import {externalEvents} from "./external";
 export const app=express();
 app.disable("x-powered-by");
-app.use((_req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");next()});
-app.use(express.raw({type:()=>true,limit:"4mb"}));
-app.use(async(req,res)=>{
-  try{
-    const url=new URL(req.originalUrl,"https://eventora.invalid");
-    const routed=url.searchParams.get("__route");
-    if(routed){url.pathname="/api/"+routed.replace(/^\/+/, "");url.searchParams.delete("__route");}
-    const matched=matchRoute(url.pathname);
-    if(!matched){res.status(404).json({error:"Not found"});return}
-    if(matched.name==="health"){res.json({status:"ok",databaseConfigured:!!(process.env.SUPABASE_URL&&process.env.SUPABASE_PUBLISHABLE_KEY)});return}
-    if(!process.env.SUPABASE_URL||!process.env.SUPABASE_PUBLISHABLE_KEY){res.status(503).json({error:"Database not configured. Demo listings are preview-only."});return}
-    const handler=routes[matched.name]?.[req.method];
-    if(!handler){res.status(405).json({error:"Method not allowed"});return}
-    const headers=new Headers();
-    for(const [key,value] of Object.entries(req.headers))if(value!==undefined)headers.set(key,Array.isArray(value)?value.join(","):value);
-    const request=new Request(url,{method:req.method,headers,...(["GET","HEAD"].includes(req.method)?{}:{body:Buffer.isBuffer(req.body)?new Uint8Array(req.body):req.body?JSON.stringify(req.body):undefined})});
-    let response:Response;
-    const protectedRead=(matched.name==="events"||matched.name==="search"||matched.name==="event")&&req.method==="GET";
-    if(protectedRead){const caller=await authenticate(request);response=caller instanceof Response?caller:await handler({request,params:matched.params})}
-    else response=await handler({request,params:matched.params});
-    response.headers.forEach((v,k)=>res.setHeader(k,v));
-    res.status(response.status).send(Buffer.from(await response.arrayBuffer()));
-  }catch(e){console.error("Request failed",e instanceof Error?e.name:"unknown");res.status(500).json({error:"Request failed. Please try again."})}
-});
-app.use((err:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{res.status((err as {status?:number})?.status===413?413:500).json({error:"Request could not be processed"})});
+app.use((req,res,next)=>{const url=new URL(req.url,"http://localhost");const path=url.searchParams.get("__route");if(path){url.pathname="/api/"+path.replace(/^\/+/,"");url.searchParams.delete("__route");req.url=url.pathname+url.search}res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Cache-Control","no-store");next()});
+app.use(express.json({limit:"64kb"}));
+const problem=(status:number,message:string)=>Object.assign(new Error(message),{status});
+const wrap=(fn:any)=>(req:any,res:any,next:any)=>Promise.resolve(fn(req,res)).catch(next);
+const publicEvent=(e:any)=>{const {_id,occupied,...event}=e;return event};
+const publicBooking=(b:any)=>{const {_id,userId,...booking}=b;return booking};
+const clean=(v:unknown)=>typeof v==="string"?v.trim():"";
+const escapeRegex=(v:string)=>v.replace(/[.*+?^$\u007b\u007d()|[\]\\]/g,"\\$&");
+const parsed=(schema:any,input:unknown)=>{const p=schema.safeParse(input);if(!p.success)throw problem(422,p.error.issues[0]?.message||"Invalid input");return p.data};
+const cfg=()=>!!process.env.MONGODB_URI&&(process.env.JWT_SECRET||"").length>=32;
+function sign(user:any){return {user:{id:user.id,email:user.email,role:user.role},session:{accessToken:jwt.sign({sub:user.id},process.env.JWT_SECRET!,{expiresIn:"8h",algorithm:"HS256"}),refreshToken:""}}}
+async function caller(req:any,admin=false){const token=req.get("authorization")?.replace(/^Bearer /,"");if(!token)throw problem(401,"Sign in required");let id;try{id=jwt.verify(token,process.env.JWT_SECRET!,{algorithms:["HS256"]}).sub}catch{throw problem(401,"Invalid or expired token")}const {db}=await database();const user=await db.collection("users").findOne({id});if(!user)throw problem(401,"Account not found");if(admin&&user.role!=="admin")throw problem(403,"Admin access required");return user}
+function queryFilter(q:any){const f:any={status:"published",startsAt:{$gt:new Date().toISOString()}};if(clean(q.city)&&q.city!=="All cities")f.city=clean(q.city);if(clean(q.category))f.category=clean(q.category);if(clean(q.q)){const rx=new RegExp(escapeRegex(clean(q.q).slice(0,150)),"i");f.$or=[{title:rx},{description:rx},{venueName:rx},{code:rx}]}if(clean(q.venue))f.venueName=new RegExp(escapeRegex(clean(q.venue).slice(0,150)),"i");if(clean(q.from)&&Number.isFinite(Date.parse(q.from)))f.startsAt.$gte=new Date(q.from).toISOString();if(clean(q.to)&&Number.isFinite(Date.parse(q.to)))f.startsAt.$lte=new Date(q.to).toISOString();if(clean(q.minPrice)&&Number.isFinite(Number(q.minPrice)))f.priceMinor={$gte:Number(q.minPrice)};if(clean(q.maxPrice)&&Number.isFinite(Number(q.maxPrice)))f.priceMinor={...(f.priceMinor||{}),$lte:Number(q.maxPrice)};return f}
+app.get("/api/health",wrap(async(_req:any,res:any)=>{let connected=false;if(cfg())try{const {db}=await database();await db.command({ping:1});connected=true}catch{}res.json({status:"ok",databaseConfigured:connected,externalConfigured:!!process.env.TICKETMASTER_API_KEY})}));
+app.get("/api/discover",wrap(async(req:any,res:any)=>{let own:any[]=[];if(cfg()){const {db}=await database();own=(await db.collection("events").find(queryFilter(req.query)).sort({startsAt:1}).limit(500).toArray()).map(publicEvent)}let external:any[]=[];let externalError=false;try{external=await externalEvents(req.query)}catch{externalError=true}res.json({events:[...own,...external],externalError,databaseConfigured:cfg()})}));
+app.use("/api",(req,res,next)=>{if(!cfg()){res.status(503).json({error:"MongoDB is not configured. Booking is unavailable."});return}next()});
+app.post("/api/auth/register",wrap(async(req:any,res:any)=>{const a=parsed(authSchema,req.body),{db}=await database();const user={id:randomUUID(),email:a.email.toLowerCase(),name:a.name||"",role:"customer",passwordHash:await bcrypt.hash(a.password,12)};await db.collection("users").insertOne(user);res.status(201).json({...sign(user),confirmationRequired:false})}));
+app.post("/api/auth/login",wrap(async(req:any,res:any)=>{const a=parsed(authSchema,req.body),{db}=await database();const user=await db.collection("users").findOne({email:a.email.toLowerCase()});if(!user||!await bcrypt.compare(a.password,user.passwordHash))throw problem(401,"Incorrect email or password");res.json(sign(user))}));
+app.get("/api/auth/me",wrap(async(req:any,res:any)=>{const u=await caller(req);res.json({id:u.id,email:u.email,role:u.role})}));
+app.get("/api/events/search",wrap(async(req:any,res:any)=>{await caller(req);const {db}=await database();res.json({events:(await db.collection("events").find(queryFilter(req.query)).sort({startsAt:1}).limit(500).toArray()).map(publicEvent)})}));
+app.get("/api/events",wrap(async(req:any,res:any)=>{await caller(req,req.query.scope==="all");const {db}=await database();res.json({events:(await db.collection("events").find(req.query.scope==="all"?{}:queryFilter(req.query)).sort({startsAt:1}).limit(500).toArray()).map(publicEvent)})}));
+async function eventData(body:any,db:any){const e=parsed(eventInputSchema,body);if(e.totalSeats>100000||e.priceMinor>100000000)throw problem(422,"Capacity or price exceeds limit");if(Date.parse(e.startsAt)<=Date.now())throw problem(422,"Event must start in the future");const v=e.venueId?await db.collection("venues").findOne({id:e.venueId}):null;if(e.venueId&&!v)throw problem(422,"Venue not found");if(v&&v.city!==e.city)throw problem(422,"Venue city must match");return {...e,venueName:v?.name||null,isStadium:v?.isStadium||false,currency:"INR"}}
+app.post("/api/events",wrap(async(req:any,res:any)=>{await caller(req,true);const {db}=await database();const e=await eventData(req.body,db);const doc={...e,id:randomUUID(),availableSeats:e.totalSeats,occupied:[],isDemo:false};await db.collection("events").insertOne(doc);res.status(201).json({event:publicEvent(doc)})}));
+app.get("/api/events/:id/seats",wrap(async(req:any,res:any)=>{const {db}=await database();const e=await db.collection("events").findOne({id:req.params.id,status:"published"});if(!e)throw problem(404,"Event not found");res.json({capacity:e.totalSeats,occupied:e.occupied||[]})}));
+app.get("/api/events/:id",wrap(async(req:any,res:any)=>{await caller(req);const {db}=await database();const e=await db.collection("events").findOne({id:req.params.id,status:"published"});if(!e)throw problem(404,"Event not found");res.json({event:publicEvent(e)})}));
+app.put("/api/events/:id",wrap(async(req:any,res:any)=>{await caller(req,true);const {db,client}=await database();const updates=await eventData(req.body,db);let result:any;await client.withSession(async s=>s.withTransaction(async()=>{const events=db.collection("events"),e=await events.findOne({id:req.params.id},{session:s});if(!e)throw problem(404,"Event not found");const occupied=e.occupied||[];const valid=new Set(seatIds(updates.totalSeats));if(occupied.some((id:string)=>!valid.has(id)))throw problem(409,"Cannot remove already booked seats");if(occupied.length&&updates.venueId!==e.venueId)throw problem(409,"Cannot move a venue with active bookings");result=await events.findOneAndUpdate({id:e.id},{$set:{...updates,availableSeats:updates.totalSeats-occupied.length}},{session:s,returnDocument:"after"})}));res.json({event:publicEvent(result)})}));
+app.delete("/api/events/:id",wrap(async(req:any,res:any)=>{await caller(req,true);const {db,client}=await database();await client.withSession(async s=>s.withTransaction(async()=>{const e=await db.collection("events").findOne({id:req.params.id},{session:s});if(!e)throw problem(404,"Event not found");if(await db.collection("bookings").findOne({eventId:e.id},{session:s}))throw problem(409,"Event has booking history; unpublish it instead");await db.collection("events").deleteOne({id:e.id},{session:s})}));res.status(204).end()}));
+app.post("/api/events/:id/add-seats",wrap(async(req:any,res:any)=>{await caller(req,true);const {db}=await database();const {seats}=parsed(addSeatsSchema,req.body);const e=await db.collection("events").findOneAndUpdate({id:req.params.id,totalSeats:{$lte:100000-seats}},{$inc:{totalSeats:seats,availableSeats:seats}},{returnDocument:"after"});if(!e)throw problem(409,"Event unavailable or capacity limit exceeded");res.json({event:publicEvent(e)})}));
+app.post("/api/events/:id/book",wrap(async(req:any,res:any)=>{const u=await caller(req),{client,db}=await database();const {tickets,seatIds:requested}=parsed(bookSchema,req.body);let booking:any;await client.withSession(async s=>s.withTransaction(async()=>{const events=db.collection("events"),e=await events.findOne({id:req.params.id,status:"published"},{session:s});if(!e)throw problem(404,"Event not found");if(Date.parse(e.startsAt)<=Date.now())throw problem(422,"Event has already started");let selected;try{selected=chooseSeats(e.totalSeats,e.occupied||[],tickets,requested)}catch(err:any){throw problem(409,err.message)}const result=await events.updateOne({id:e.id,availableSeats:{$gte:tickets},occupied:{$nin:selected}},{$inc:{availableSeats:-tickets},$push:{occupied:{$each:selected}}} as any,{session:s});if(result.modifiedCount!==1)throw problem(409,"Seats no longer available");booking={id:randomUUID(),eventId:e.id,userId:u.id,quantity:tickets,seatIds:selected,unitPriceMinor:e.priceMinor,totalMinor:e.priceMinor*tickets,currency:e.currency,status:"confirmed",ticketRef:randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString(),cancelledAt:null,event:publicEvent(e)};await db.collection("bookings").insertOne(booking,{session:s})}));res.status(201).json({booking:publicBooking(booking)})}));
+app.get("/api/bookings/me",wrap(async(req:any,res:any)=>{const u=await caller(req),{db}=await database();const rows=await db.collection("bookings").find({userId:u.id}).sort({createdAt:-1}).toArray();const events=await db.collection("events").find({id:{$in:rows.map(b=>b.eventId)}}).toArray();res.json({bookings:rows.map(b=>publicBooking({...b,event:events.find(e=>e.id===b.eventId)?publicEvent(events.find(e=>e.id===b.eventId)):b.event}))})}));
+app.post("/api/bookings/:id/cancel",wrap(async(req:any,res:any)=>{const u=await caller(req),{db,client}=await database();let booking:any;await client.withSession(async s=>s.withTransaction(async()=>{const b=await db.collection("bookings").findOne({id:req.params.id,userId:u.id},{session:s});if(!b)throw problem(404,"Booking not found");if(b.status!=="confirmed")throw problem(409,"Already cancelled");const e=await db.collection("events").findOne({id:b.eventId},{session:s});if(!e||Date.parse(e.startsAt)<=Date.now())throw problem(422,"Event has started");await db.collection("events").updateOne({id:e.id},{$inc:{availableSeats:b.quantity},$pull:{occupied:{$in:b.seatIds}}} as any,{session:s});booking=await db.collection("bookings").findOneAndUpdate({id:b.id,status:"confirmed"},{$set:{status:"cancelled",cancelledAt:new Date().toISOString()}},{session:s,returnDocument:"after"})}));res.json({booking:publicBooking(booking)})}));
+app.get("/api/venues",wrap(async(_req:any,res:any)=>{const {db}=await database();res.json({venues:(await db.collection("venues").find({}).limit(1000).toArray()).map(({_id,...v})=>v)})}));
+app.post("/api/venues",wrap(async(req:any,res:any)=>{await caller(req,true);const {db}=await database();const v={id:randomUUID(),name:clean(req.body.name),city:clean(req.body.city),address:clean(req.body.address),capacity:Number(req.body.capacity),isStadium:req.body.isStadium===true};if(!v.name||!v.city||!Number.isSafeInteger(v.capacity)||v.capacity<0||v.capacity>100000)throw problem(422,"Invalid venue");await db.collection("venues").insertOne(v);res.status(201).json({venue:v})}));
+app.get("/api/admin/analytics",wrap(async(req:any,res:any)=>{await caller(req,true);const {db}=await database();const b=db.collection("bookings"),confirmed=await b.aggregate([{$match:{status:"confirmed"}},{$group:{_id:null,bookings:{$sum:1},ticketsSold:{$sum:"$quantity"},revenueMinor:{$sum:"$totalMinor"}}}]).toArray();res.json({totals:{events:await db.collection("events").countDocuments(),bookings:confirmed[0]?.bookings||0,ticketsSold:confirmed[0]?.ticketsSold||0,revenueMinor:confirmed[0]?.revenueMinor||0,cancellations:await b.countDocuments({status:"cancelled"})}})}));
+app.post("/api/media/upload",express.raw({type:()=>true,limit:"4mb"}),wrap(async(req:any,res:any)=>{await caller(req,true);const {db}=await database();const type=req.get("content-type")||"";if(!Buffer.isBuffer(req.body))throw problem(422,"Image required");const data=req.body as Buffer;const valid=(type==="image/jpeg"&&data[0]===255&&data[1]===216)||(type==="image/png"&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))||(type==="image/webp"&&data.subarray(0,4).toString()==="RIFF"&&data.subarray(8,12).toString()==="WEBP");if(!valid)throw problem(422,"JPEG, PNG or WebP required");const id=randomUUID();await db.collection("media").insertOne({id,type,data:new Binary(data)});res.status(201).json({url:"/api/media/"+id})}));
+app.get("/api/media/:id",wrap(async(req:any,res:any)=>{const {db}=await database();const m=await db.collection("media").findOne({id:req.params.id});if(!m)throw problem(404,"Image not found");res.set("Cache-Control","public,max-age=86400").type(m.type).send(Buffer.from(m.data.buffer))}));
+app.use((_req,res)=>res.status(404).json({error:"Not found"}));
+app.use((e:any,_req:any,res:any,_next:any)=>{if(e.code===11000)return res.status(409).json({error:"Email or event code already in use"});const status=e.status||500;if(status===500)console.error("Request failed",e.name);res.status(status).json({error:status===500?"Request failed. Please try again.":e.message})});

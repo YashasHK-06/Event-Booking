@@ -1,2 +1,3 @@
-export function seatIds(){return []}
-export function chooseSeats(){return []}
+export const sections=['N','NE','E','SE','S','SW','W','P'];
+export function seatIds(capacity){if(!Number.isSafeInteger(capacity)||capacity<0||capacity>100000)throw new Error('Invalid capacity');return Array.from({length:capacity},(_,i)=>sections[i%8]+'-'+String(Math.floor(i/8)+1).padStart(3,'0'));}
+export function chooseSeats(capacity,occupied,quantity,requested){if(!Number.isSafeInteger(quantity)||quantity<1||quantity>capacity)throw new Error('Invalid quantity');const known=new Set(seatIds(capacity)),taken=new Set(occupied);if(requested!==undefined){if(!Array.isArray(requested)||requested.length!==quantity||new Set(requested).size!==quantity||requested.some(id=>!known.has(id)||taken.has(id)))throw new Error('Requested seats are unavailable or invalid');return requested.slice();}const open=[...known].filter(id=>!taken.has(id));if(open.length<quantity)throw new Error('Insufficient seats');return open.slice(0,quantity);}
