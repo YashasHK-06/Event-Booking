@@ -62,3 +62,7 @@ The city hero uses the Taj Mahal only for All cities and the previous unique lan
 
 ## Theme, featured events and seat orientation
 Dark is the default; the header offers a saved light theme. Photo edges use CSS gradients against the theme background. Top picks use the existing upcoming available catalogue, prioritizing cricket and then genre diversity, with Bengaluru and Mumbai groups under All cities. Fewer than three are shown if a city lacks sufficient eligible listings. No popularity or live external availability is inferred. The seating UI maps existing seat identifiers to ten-seat schematic rows, with Row A nearest the pitch and lower/middle/upper levels determined from the stand's row count. Seat IDs, booking and hold APIs are unchanged. New unit tests cover row mapping, tiers and pick selection; browser and database integration verification is separate.
+
+
+## Interactive stand seating
+Every stand uses a CSS-rendered chair view with stepped aisles, row labels, zoom controls and a seat detail panel showing the current ticket price. Selecting a chair inspects it; Add to cart uses the existing hold API. Booked and held chairs can be inspected but not added. Stand switching preserves selected seats. The visual is schematic (not an official stadium map), and the existing ten-seat row mapping and persistent IDs are unchanged. Simulation and database inventory remain separate.
