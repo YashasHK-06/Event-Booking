@@ -50,3 +50,7 @@ The 12 city thumbnails are now bundled locally (250–500px source copies) with 
 
 ## Dark interface and booking simulation
 The site is dark-only. The city hero fills the viewport with a blurred cover backdrop and an uncropped foreground image, animated for 2.5 seconds. This is a photograph-based motion effect, not live footage. Media credits are in the footer. The browser-local simulation stores sample reservations in localStorage, assigns seat IDs, decrements available inventory, and restores seats on cancellation. Imported real-event listings use explicitly simulated prices and capacities; they are not official sales or verified availability. The MongoDB-backed path remains separate and requires configuration. Browser-local storage is not a substitute for persistent database requirements in the assessment.
+
+
+## Stadium exploration and seat holds
+Stand selection keeps the stadium visible; Continue opens the seat matrix. Five-minute holds are excluded from other customers' selectable inventory. MongoDB event documents store expiring holds, updated and checked in transactions. Simulation uses browser localStorage with best-effort cross-tab synchronization, not cross-device inventory. Shared MongoDB holds require configuration and integration testing. All cities use the same licensed Taj Mahal panorama (Salilgk, CC BY-SA 4.0), with local low-resolution image and progressive enhancement. Motion is a 2.5-second CSS camera effect, not recorded video.

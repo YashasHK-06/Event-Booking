@@ -334,3 +334,5 @@ input:not([type=checkbox]),select,textarea{background:var(--surface);color:var(-
 .media-credits a{text-decoration:underline;color:inherit}
 @media(max-width:800px){.city-hero{height:calc(100svh - 66px);min-height:390px}.catalogue-layout{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.city-hero-media{animation:none}}
+
+.taj-hero .city-hero-media{animation:landmark-intro 2.5s cubic-bezier(.15,.72,.25,1) both;inset:0}.taj-hero .city-hero-media img{object-fit:cover;object-position:center 48%;width:100%;height:100%;max-height:none}.taj-hero:after{background:linear-gradient(0deg,#0e0e0e95,#0e0e0e40 50%,#0e0e0e30)}.stand-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.stand-actions .button{flex:1}.seat-picker .seat.held{background:#b7792b;color:#fff;border-color:#805215;opacity:.8}.held-key,.hold-clock{color:#edba6e}.hold-clock{font-size:.8rem}.seat-picker .seat.taken{background:#505968;border-color:#39414f}.seat-picker .seat.chosen{background:#f1eae0;color:#781321}@media(prefers-reduced-motion:reduce){.taj-hero .city-hero-media{animation:none}}

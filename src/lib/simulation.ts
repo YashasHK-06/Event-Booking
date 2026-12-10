@@ -1,4 +1,5 @@
 import type {ApiEvent,ApiBooking} from "./api/contract";
+import {activeHolds,replaceHold,heldByOthers,type Hold} from "./domain/holds.mjs";
 import {chooseSeats} from "./domain/seat-plan.mjs";
 import {isEventBookable} from "./domain/booking-rules";
 const KEY="afterhours-simulated-bookings-v1";
@@ -21,9 +22,16 @@ export function reserveSimulation(raw:ApiEvent,quantity:number,requested?:string
  const rows=readSimulation(),base=simulationBase(raw),current=simulationEvent(base,rows);
  if(!isEventBookable(base))throw Error("This event has already started.");
  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>current.availableSeats)throw Error("Not enough available tickets.");
- const seats=chooseSeats(base.totalSeats,simulationOccupied(base,rows),quantity,requested);
+ const seats=chooseSeats(base.totalSeats,[...simulationOccupied(base,rows),...localHoldState(base.id).held],quantity,requested);
  const id=crypto.randomUUID();
  const booking:ApiBooking={id,eventId:base.id,quantity,unitPriceMinor:base.priceMinor,totalMinor:base.priceMinor*quantity,currency:base.currency,status:"confirmed",ticketRef:"SIM-"+id.slice(0,8).toUpperCase(),createdAt:new Date().toISOString(),cancelledAt:null,event:base,seatIds:seats};
- save([booking,...rows]);return booking;
+ save([booking,...rows]);releaseSimulation(base.id);return booking;
 }
 export function cancelSimulation(id:string){const rows=readSimulation(),b=rows.find(x=>x.id===id);if(!b||b.status!=="confirmed")throw Error("Booking is not available.");if(!b.event||!isEventBookable(b.event))throw Error("This event has started.");save(rows.map(x=>x.id===id?{...x,status:"cancelled",cancelledAt:new Date().toISOString()}:x))}
+
+const HOLD_KEY="afterhours-seat-holds-v1";
+const owner=crypto.randomUUID();
+function readHolds():Record<string,Hold[]>{try{return JSON.parse(localStorage.getItem(HOLD_KEY)||"{}")}catch{return {}}}
+export function localHoldState(id:string){const rows=activeHolds(readHolds()[id]);return {held:heldByOthers(rows,owner),mine:rows.find(h=>h.owner===owner)?.seats||[],expiresAt:rows.find(h=>h.owner===owner)?.expiresAt||null}}
+export function holdSimulation(e:ApiEvent,seats:string[]){if(seats.length)chooseSeats(simulationBase(e).totalSeats,simulationOccupied(e),seats.length,seats);const rows=readHolds();rows[e.id]=replaceHold(rows[e.id],owner,seats);localStorage.setItem(HOLD_KEY,JSON.stringify(rows));return localHoldState(e.id)}
+export function releaseSimulation(id:string){const rows=readHolds();rows[id]=replaceHold(rows[id],owner,[]);localStorage.setItem(HOLD_KEY,JSON.stringify(rows))}
