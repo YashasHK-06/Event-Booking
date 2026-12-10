@@ -1,9 +1,7 @@
 # Eventora
 
-Event discovery and ticket booking application.
-
-Work in progress: this repository will contain a recovered Lovable source snapshot and subsequent development. Do not treat this revision as a completed assessment submission.
+Event discovery and booking application. Work in progress; not ready for assessment submission.
 
 ## My AI Usage
 
-Lovable generated the initial scaffold, API routes, database migration and domain tests. ChatGPT is assisting with recovery, implementation, testing and deployment. Original Lovable commit history is not available through the source snapshot export; this import is not a reconstructed TDD history.
+Lovable generated the initial design tokens, SQL schema, REST contract, domain tests and API scaffolding. ChatGPT is recovering and adapting the source. The reference snapshot is from Lovable revision 17319f887358da0d71e6c6c923254a53150debef. Original Git history was not exported; this is not a reconstructed TDD history. Credentials and workspace metadata are excluded.
