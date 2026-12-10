@@ -26,3 +26,16 @@ Nine factual public listings checked on 11 December 2026 are stored with origina
 
 ## Seat plan tests
 On 11 December 2026, the four seat-plan tests were executed locally against copies of the red stub and green implementation: 4 failures against the stub, 4 passes against the implementation. These were retrospective checks of the committed revisions; the red commit's earlier assertion of execution before commit was premature. The tests cover ID stability, exact selection, unavailable and duplicate seats, and automatic assignment. Database concurrency and browser end-to-end tests remain pending.
+
+## Extended city portraits
+All 12 existing city options now have landmark images and individual cultural copy. The nine added photographs use the following Commons file pages and license choices. The five-second effect animates the still image; real video assets are not bundled. External image loading is not yet browser-verified.
+
+- Delhi: [India Gate](https://commons.wikimedia.org/wiki/File:India_Gate.jpg) — MichaelJanich, CC BY-SA 3.0.
+- Chennai: [Kapaleeshwarar Temple](https://commons.wikimedia.org/wiki/File:The_Kapaleeshwarar_Temple_in_Chennai.jpg) — Dassap, CC BY-SA 4.0.
+- Hyderabad: [Charminar](https://commons.wikimedia.org/wiki/File:Charminar%2C_Hyderabad%2C_Telangana%2C_India.jpg) — Craftofolio.media, CC BY-SA 4.0.
+- Pune: [Shaniwar Wada](https://commons.wikimedia.org/wiki/File:Shaniwar_Wada_Main_Gate_01.jpg) — Wikimedia Commons (see file page), CC0 1.0.
+- Kolkata: [Victoria Memorial](https://commons.wikimedia.org/wiki/File:Victoria_Memorial%2C_Monument%2C_Kolkata%2C_India.jpg) — Vyacheslav Argenberg, CC BY 4.0.
+- Ahmedabad: [Sidi Saiyyed Mosque](https://commons.wikimedia.org/wiki/File:Sidi_Saiyyed_Mosque%2C_Ahmedabad.jpg) — Bernard Gagnon, CC BY-SA 3.0.
+- Goa: [Basilica of Bom Jesus](https://commons.wikimedia.org/wiki/File:Basilica_of_Bom_Jesus%2C_Goa.JPG) — Kaustav.piku, CC BY-SA 3.0.
+- Mangaluru: [Kudroli Gokarnanatha Temple](https://commons.wikimedia.org/wiki/File:Kudroli_Gokarnanatha.jpg) — MilindRuparel89, CC BY-SA 4.0.
+- Kochi: [Fort Kochi fishing nets](https://commons.wikimedia.org/wiki/File:Chinese_fishing_nets_at_Fort_Kochi.jpg) — Vis M, CC BY-SA 4.0.
