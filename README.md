@@ -1,4 +1,4 @@
-# Eventora
+# AfterHours
 
 Location-aware event discovery and booking application. React / Vite / Tailwind, Express, MongoDB Atlas, JWT, Three.js.
 
@@ -39,3 +39,7 @@ All 12 existing city options now have landmark images and individual cultural co
 - Goa: [Basilica of Bom Jesus](https://commons.wikimedia.org/wiki/File:Basilica_of_Bom_Jesus%2C_Goa.JPG) — Kaustav.piku, CC BY-SA 3.0.
 - Mangaluru: [Kudroli Gokarnanatha Temple](https://commons.wikimedia.org/wiki/File:Kudroli_Gokarnanatha.jpg) — MilindRuparel89, CC BY-SA 4.0.
 - Kochi: [Fort Kochi fishing nets](https://commons.wikimedia.org/wiki/File:Chinese_fishing_nets_at_Fort_Kochi.jpg) — Vis M, CC BY-SA 4.0.
+
+
+## Interface update
+AfterHours uses a light default theme, optional saved dark theme, permission-based browser location, a non-cropped city hero, promotional CSS tickets, and a focused stand seat picker. External event inventory is not sold by this application. Existing MongoDB database and API contracts remain unchanged. City images remain remote Commons assets; actual browser loading performance has not yet been measured.
