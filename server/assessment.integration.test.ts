@@ -4,6 +4,7 @@ import type {AddressInfo} from "node:net";
 import {randomUUID} from "node:crypto";
 import {app} from "./app";
 import {database} from "./mongo";
+import {curated} from "../src/lib/curated";
 
 const uri=process.env.TEST_MONGODB_URI;
 describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
@@ -87,6 +88,10 @@ describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
   const retry=await api("POST","/api/events/"+eventId+"/book",request,alice);expect(retry.data.booking.id).toBe(paid.data.booking.id);expect(await seats()).toBe(3);
  });
  it("creates persistent mock inventory for external listings and books a fake seat only after checkout",async()=>{
+  const source=curated.find(e=>e.id==="external-curated-kannada-run")!;
+  const originalStart=source.startsAt;
+  source.startsAt=new Date(Date.now()+86400000).toISOString();
+  try{
   const path="/api/discover/event/external-curated-kannada-run";
   const a=await api("GET",path);expect(a.status).toBe(200);
   const e=a.data.event;expect(e.isDemo).toBe(true);expect(e.externalUrl).toBeUndefined();expect(e.priceMinor).toBe(79900);expect(e.availableSeats).toBe(200);
@@ -99,6 +104,7 @@ describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
   expect((await api("GET","/api/bookings/me",undefined,alice)).data.bookings.some((x:any)=>x.id===b.data.booking.id)).toBe(true);
   expect((await api("POST","/api/bookings/"+b.data.booking.id+"/cancel",undefined,alice)).status).toBe(200);
   expect((await api("GET",path)).data.event.availableSeats).toBe(200);
+  }finally{source.startsAt=originalStart}
  });
  it("isolates demo administrator mutations from real events",async()=>{
   const d=await api("POST","/api/auth/demo-admin");expect(d.status).toBe(200);const token=d.data.session.accessToken;
