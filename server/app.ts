@@ -13,6 +13,7 @@ import {eventInputSchema,bookSchema,addSeatsSchema,authSchema} from "../src/lib/
 import {seatIds,chooseSeats} from "../src/lib/domain/seat-plan.mjs";
 import {externalEvents} from "./external.js";
 import {ensureDemoInventory} from "./demo-inventory.js";
+import {reserveCheckout} from "./services/checkout.js";
 import {curated,filterCatalogue} from "../src/lib/curated.js";
 export const app=express();
 app.disable("x-powered-by");
@@ -122,26 +123,8 @@ app.post("/api/events/:id/add-seats",wrap(async(req:any,res:any)=>{await caller(
 app.post("/api/events/:id/checkout",wrap(async(req:any,res:any)=>{
  const u=await caller(req),{db,client}=await database();
  const {tickets,seatIds:requested}=parsed(bookSchema,req.body);
- let intent:any;
- await client.withSession(async session=>session.withTransaction(async()=>{
-  const events=db.collection("events"),checkouts=db.collection("checkouts");
-  const e=await events.findOne({id:req.params.id,status:"published"},{session});
-  if(!e)throw problem(404,"Event not found");
-  if(Date.parse(e.startsAt)<=Date.now())throw problem(422,"Event has already started");
-  if(tickets>e.availableSeats)throw problem(409,"Not enough seats available");
-  const now=Date.now();
-  let selected:string[],holds:any[];
-  try{
-   selected=chooseSeats(e.totalSeats,[...(e.occupied||[]),...heldByOthers(e.holds,u.id,now),...reducedSeats(e)],tickets,requested);
-   holds=replaceHold(e.holds,u.id,selected,now);
-  }catch(err:any){throw problem(409,err.message)}
-  const expiresAt=holds.find(h=>h.owner===u.id).expiresAt;
-  intent={id:randomUUID(),userId:u.id,eventId:e.id,tickets,seatIds:requested||[],reservedSeatIds:selected,unitPriceMinor:e.priceMinor,totalMinor:e.priceMinor*tickets,...bookingPrice(e.priceMinor,tickets),expiresAt,status:"pending"};
-  await events.updateOne({id:e.id},{$set:{holds}},{session});
-  await checkouts.updateMany({userId:u.id,eventId:e.id,status:"pending"},{$set:{status:"superseded"}},{session});
-  await checkouts.insertOne(intent,{session});
- }));
- res.status(201).json({checkout:{id:intent.id,tickets,totalMinor:intent.totalMinor,subtotalMinor:intent.subtotalMinor,platformFeeMinor:intent.platformFeeMinor,taxMinor:intent.taxMinor,payableMinor:intent.payableMinor,expiresAt:intent.expiresAt}});
+ const checkout=await reserveCheckout(db,client,{userId:u.id,eventId:req.params.id,tickets,requested});
+ res.status(201).json({checkout});
 }));
 app.post("/api/events/:id/book",wrap(async(req:any,res:any)=>{
  const u=await caller(req);
