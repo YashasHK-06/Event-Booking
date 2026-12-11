@@ -13,3 +13,6 @@ export function artworkPool(event){
  if(category==="cricket"||category==="sports"&&/cricket|chinnaswamy|wankhede/.test(title+" "+String(event.venueName).toLowerCase()))return "ipl";
  return ({music:"music",festival:"festival",theatre:"theatre",drama:"theatre",culture:"culture",dance:"culture",marathons:"marathon",football:"football",racing:"kart","go-karting":"kart"})[category]||null;
 }
+
+export function artworkCount(pool){return pool==="odi"?5:pool==="test"||pool==="t20"?3:2}
+export function artworkVariant(pool,random=Math.random){return 1+Math.floor(Math.max(0,Math.min(.999999999,random()))*artworkCount(pool))}

@@ -1,0 +1,4 @@
+export const FILTER_KEYS=["city","query","category","venue","from","to","min","max"];
+export function normalizeBrowse(value,defaultCity="Bengaluru"){const result={city:defaultCity,query:"",category:"",venue:"",from:"",to:"",min:"",max:"",filtersOpen:false};if(value&&typeof value==="object"){for(const k of FILTER_KEYS)if(typeof value[k]==="string")result[k]=value[k];result.filtersOpen=value.filtersOpen===true}return result}
+export function browseSnapshot(page,filters,scrollY,eventId,section,offset){return {page:page==="explore"?"explore":"home",filters:normalizeBrowse(filters),scrollY:Math.max(0,Number(scrollY)||0),eventId,section:section==="top-picks"?"top-picks":"events",offset:Number(offset)||0}}
+export function isBrowseSnapshot(v){return !!v&&["home","explore"].includes(v.page)&&typeof v.eventId==="string"&&typeof v.scrollY==="number"&&v.filters&&typeof v.filters.city==="string"}
