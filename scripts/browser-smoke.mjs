@@ -51,6 +51,13 @@ try{
  await page.getByRole("button",{name:"Proceed to payment"}).click();
  await page.getByRole("button",{name:/^Pay ₹/}).click();
  await page.getByRole("button",{name:"Download PDF ticket"}).waitFor();
+ await page.getByRole("img",{name:"Ticket verification QR code"}).waitFor();
+ const verifyUrl=await page.getByRole("link",{name:"Verify ticket"}).getAttribute("href");
+ assert(verifyUrl?.includes("/#verify/"));
+ const verifier=await browser.newPage();
+ await verifier.goto(verifyUrl);
+ await verifier.getByRole("heading",{name:"Booking verified"}).waitFor();
+ await verifier.screenshot({path:folder+"/07-ticket-verification.png",animations:"disabled"});
  await screenshot("04-confirmed-ticket");
  const downloadPromise=page.waitForEvent("download");
  await page.getByRole("button",{name:"Download PDF ticket"}).click();
@@ -69,6 +76,9 @@ try{
  page.once("dialog",d=>d.accept());
  await page.getByRole("button",{name:"Cancel booking"}).click();
  await page.getByText("Cancelled ticket",{exact:true}).waitFor();
+ await verifier.reload();
+ await verifier.getByRole("heading",{name:"Booking cancelled"}).waitFor();
+ await verifier.close();
  assert.equal((await api("GET","/api/events/"+eventId,undefined,token)).data.event.availableSeats,20);
  await page.getByRole("button",{name:"Sign out",exact:true}).click();
  await page.goto(base+"/#admin");
