@@ -41,15 +41,15 @@ try{
  await page.getByRole("button",{name:"Proceed to payment"}).click();
  await page.getByRole("heading",{name:"Payment.",exact:true}).waitFor();
  await screenshot("03-payment");
- await page.getByRole("button",{name:"Simulate payment failure"}).click();
- await page.getByText("Mock payment failed. No tickets were issued.").waitFor();
+ await page.getByRole("button",{name:"Decline payment"}).click();
+ await page.getByText("Payment failed. No tickets were issued.").waitFor();
  const customer=await api("POST","/api/auth/login",{email,password});
  assert.equal(customer.status,200);
  const token=customer.data.session.accessToken;
  assert.equal((await api("GET","/api/bookings/me",undefined,token)).data.bookings.length,0);
  assert.equal((await api("GET","/api/events/"+eventId,undefined,token)).data.event.availableSeats,20);
  await page.getByRole("button",{name:"Proceed to payment"}).click();
- await page.getByRole("button",{name:/^Pay .*\(demo\)/}).click();
+ await page.getByRole("button",{name:/^Pay ₹/}).click();
  await page.getByRole("button",{name:"Download PDF ticket"}).waitFor();
  await screenshot("04-confirmed-ticket");
  const downloadPromise=page.waitForEvent("download");
@@ -57,6 +57,8 @@ try{
  const download=await downloadPromise;const pdf=await readFile(await download.path());
  assert.equal(pdf.subarray(0,8).toString(),"%PDF-1.4");
  assert(!pdf.toString().includes("utm_source="));
+ assert(pdf.toString().includes("Amount paid"));
+ assert(pdf.toString().includes("not valid for admission"));
  await page.getByRole("button",{name:"Sign out",exact:true}).click();
  await page.goto(base+"/#bookings");
  await page.getByRole("button",{name:"Sign in to view tickets"}).click();
