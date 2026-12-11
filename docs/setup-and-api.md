@@ -12,7 +12,7 @@ AfterHours is a full-stack event discovery and ticket reservation application bu
 4. Open My Tickets, download the PDF ticket, sign out and sign back in. Your bookings are retained in MongoDB. Cancel an eligible booking to restore its inventory.
 5. For administrative features, sign out and open the [Admin Portal](https://event-booking-alpha-sepia.vercel.app/#admin). Select **Explore as Demo Admin → Enter demo dashboard**. No private owner credentials are required. The shared demo sandbox has separate MongoDB collections, a one-hour token and no access to customer bookings or production inventory.
 
-All payments are simulated. No real payment or real admission ticket is provided. External listings are informational, not authorized ticket inventory.
+All payments are simulated. No real payment or real admission ticket is provided. Upcoming public listings are materialized as database-backed mock inventory with simulated prices and capacity; they are not authorized ticket inventory.
 
 ## Architecture
 
@@ -152,6 +152,6 @@ Original conversation records: [prompts/](../prompts/). The complete Lovable mai
 
 ## Media and limitations
 
-Representative photographs and their credits are documented on the site's /legal.html and /event-photo-credits.html pages and in [historical development notes](development-notes.md). Stadium views are schematic, not official venue seating plans. External listings and historical photographs do not imply verified current inventory or authorization to sell tickets. Demo data and payment are clearly labelled.
+Representative photographs and their credits are documented on the site's /legal.html and /event-photo-credits.html pages and in [historical development notes](development-notes.md). Stadium views are schematic, not official venue seating plans. External listings use explicitly simulated inventory and historical photographs do not imply verified current inventory or authorization to sell tickets. Demo data and payment are clearly labelled.
 
 The live application was deployed on Vercel and database connectivity verified. The customer checkout and reviewer-admin journeys passed the automated Chromium walkthrough against a disposable database; the production site's database health was verified separately. Cross-browser compatibility and a full production transaction walkthrough are not claimed. The shared reviewer sandbox is a demonstration, not a multi-tenant production environment. Production hardening would include stronger rate limits and isolated per-reviewer workspaces.
