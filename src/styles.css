@@ -433,3 +433,25 @@ input:not([type=checkbox]),select,textarea{background:var(--surface);color:var(-
 .demo-access{margin-top:24px;display:grid;gap:10px}.demo-access h3{margin:0}.checkout-page .switch{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0}.checkout-page .panel{display:flex;flex-direction:column;gap:16px}.checkout-page .button{justify-content:center}.checkout-page .booking-panel{align-self:start}.checkout-page .notice{margin:0}.digital-ticket small{display:block;overflow-wrap:anywhere}
 
 .price-breakdown{display:grid;gap:10px;width:100%;margin:12px 0;font-size:.88rem}.price-breakdown>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.price-breakdown>div>span{color:var(--muted)}.price-breakdown strong{white-space:nowrap;font-variant-numeric:tabular-nums}.price-breakdown .price-grand-total{border-top:1px solid var(--line);padding-top:12px;font-size:1.05rem}.price-breakdown .price-grand-total>span{color:inherit;font-weight:600}
+
+/* Ticket verification and checkout presentation */
+.verified-ticket{position:relative;overflow:hidden;border-top:4px solid #851b2b;align-items:stretch}
+.verified-ticket .ticket-stub{border-left:1px dashed var(--line);padding-left:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-width:180px}
+.ticket-qr{display:grid;justify-items:center;gap:7px;text-decoration:none;font-size:12px}
+.ticket-qr svg{width:148px;height:148px;background:#fff;border-radius:4px}
+.verification-page{min-height:65vh;display:grid;place-items:center}
+.verification-card{width:min(100%,520px);display:grid;gap:18px;text-align:center;justify-items:center;padding:36px}
+.verification-card h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1.05;margin:0}
+.verification-valid{color:#398a65;display:grid;justify-items:center;gap:12px}
+.verification-invalid{color:#bf5d59;display:grid;justify-items:center;gap:12px}
+.checkout-heading{display:flex;gap:12px;align-items:center}
+.checkout-heading h2{margin:0}
+.payment-options{display:grid;gap:10px}
+.payment-option{display:flex;align-items:center;gap:14px;text-align:left;border:1px solid var(--line);background:transparent;color:inherit;padding:16px;border-radius:8px}
+.payment-option.selected{border-color:#a03042}
+.payment-radio{width:16px;height:16px;border:1px solid currentColor;border-radius:50%;display:inline-block;flex:none}
+.payment-option.selected .payment-radio{border:5px solid #a03042}
+.payment-option small,.payment-preview small{display:block;opacity:.7;margin-top:4px}
+.payment-preview{display:grid;gap:10px;border:1px solid var(--line);border-radius:8px;padding:18px}
+.payment-preview strong{font-size:1.8rem}
+@media(max-width:640px){.verified-ticket .ticket-stub{border-left:0;border-top:1px dashed var(--line);padding:20px 0 0;min-width:0}.verified-ticket{flex-direction:column}.verification-card{padding:22px}}
