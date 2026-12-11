@@ -48,6 +48,10 @@ describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
   expect((await api("POST","/api/events",eventBody("DENIED"),alice)).status).toBe(403);
   expect((await api("POST","/api/events/"+eventId+"/book",{tickets:1})).status).toBe(401);
  });
+ it("requires a real venue for admin-created and updated events",async()=>{
+  expect((await api("POST","/api/events",{...eventBody("NO-VENUE"),venueId:null},admin)).status).toBe(422);
+  expect((await api("PUT","/api/events/"+eventId,{...eventBody("INTEGRATION-1"),venueId:null},admin)).status).toBe(422);
+ });
  it("rejects duplicate codes, supports search and update",async()=>{
   expect((await api("POST","/api/events",eventBody("INTEGRATION-1"),admin)).status).toBe(409);
   const other=await api("POST","/api/events",eventBody("INTEGRATION-2"),admin);expect(other.status).toBe(201);
