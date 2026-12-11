@@ -1,0 +1,1 @@
+type LayoutEvent={isStadium?:boolean;category:string;title:string;venueName?:string|null;totalSeats:number};export function isCricketLayout(e:LayoutEvent):boolean;export function retiredSeats(capacity:number,protectedIds?:string[]):string[];export function eventRetired(e:LayoutEvent,protectedIds?:string[]):string[];
