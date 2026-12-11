@@ -50,6 +50,17 @@ async function caller(req:any,admin=false){if(req.demoAdmin)return req.demoAdmin
 function queryFilter(q:any){const f:any={status:"published",startsAt:{$gt:new Date().toISOString()}};if(clean(q.city)&&q.city!=="All cities")f.city=clean(q.city);if(clean(q.category))f.category=clean(q.category);if(clean(q.q)){const rx=new RegExp(escapeRegex(clean(q.q).slice(0,150)),"i");f.$or=[{title:rx},{description:rx},{venueName:rx},{code:rx}]}if(clean(q.venue))f.venueName=new RegExp(escapeRegex(clean(q.venue).slice(0,150)),"i");if(clean(q.from)&&Number.isFinite(Date.parse(q.from)))f.startsAt.$gte=new Date(q.from).toISOString();if(clean(q.to)&&Number.isFinite(Date.parse(q.to)))f.startsAt.$lte=new Date(q.to).toISOString();if(clean(q.minPrice)&&Number.isFinite(Number(q.minPrice)))f.priceMinor={$gte:Number(q.minPrice)};if(clean(q.maxPrice)&&Number.isFinite(Number(q.maxPrice)))f.priceMinor={...(f.priceMinor||{}),$lte:Number(q.maxPrice)};return f}
 app.get("/api/health",wrap(async(_req:any,res:any)=>{let connected=false;if(cfg())try{const {db}=await database();await db.command({ping:1});connected=true}catch{}res.json({status:"ok",databaseConfigured:connected,adminSetupConfigured:!!process.env.ADMIN_SETUP_EMAIL&&/^[a-f0-9]{64}$/i.test(process.env.ADMIN_SETUP_CODE_SHA256?.trim()||""),externalConfigured:!!process.env.TICKETMASTER_API_KEY})}));
 app.get("/api/discover",wrap(async(req:any,res:any)=>{let own:any[]=[];if(cfg()){const {db}=await database();own=(await db.collection("events").find(queryFilter(req.query)).sort({startsAt:1}).limit(500).toArray()).map(publicEvent)}let external:any[]=[];let externalError=false;try{external=await externalEvents(req.query)}catch{externalError=true}res.json({events:[...own,...filterCatalogue(curated,req.query),...filterCatalogue(external,req.query)].sort((a,b)=>a.startsAt.localeCompare(b.startsAt)),externalError,databaseConfigured:cfg()})}));
+app.get("/api/discover/event/:id",wrap(async(req:any,res:any)=>{
+ const key=clean(req.params.id).slice(0,150);
+ if(cfg()){
+  const {db}=await database();
+  const event=await db.collection("events").findOne({status:"published",$or:[{id:key},{code:key.toUpperCase()}]});
+  if(event)return res.json({event:publicEvent(event),databaseConfigured:true});
+ }
+ const external=curated.find(e=>e.id===key);
+ if(external)return res.json({event:external,databaseConfigured:cfg()});
+ throw problem(404,"Event not found");
+}));
 app.use("/api",(req,res,next)=>{if(!cfg()){res.status(503).json({error:"MongoDB is not configured. Booking is unavailable."});return}next()});
 app.post("/api/auth/register",wrap(async(req:any,res:any)=>{const a=parsed(authSchema,req.body),{db}=await database();if(process.env.ADMIN_SETUP_EMAIL?.trim().toLowerCase()===a.email.toLowerCase())throw problem(403,"Use the administrator portal for this email");const user={id:randomUUID(),email:a.email.toLowerCase(),name:a.name||"",role:"customer",passwordHash:await bcrypt.hash(a.password,12)};await db.collection("users").insertOne(user);res.status(201).json({...sign(user),confirmationRequired:false})}));
 app.post("/api/auth/admin/register",wrap(async(req:any,res:any)=>{
