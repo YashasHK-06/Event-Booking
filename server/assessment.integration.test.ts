@@ -112,6 +112,22 @@ describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
   expect((await api("GET",path)).data.event.availableSeats).toBe(200);
   }finally{source.startsAt=originalStart}
  });
+ it("does not resurrect a deleted imported event through discovery",async()=>{
+  const source=curated.find(e=>e.id==="external-curated-kannada-run")!;
+  const original=source.startsAt,originalId=source.id;
+  source.startsAt=new Date(Date.now()+86400000).toISOString();
+  source.id="external-delete-regression-"+randomUUID();
+  try{
+   const path="/api/discover/event/"+source.id;
+   expect((await api("GET",path)).status).toBe(200);
+   expect((await api("DELETE","/api/events/"+source.id,undefined,admin)).status).toBe(204);
+   expect((await api("GET",path)).status).toBe(404);
+   const catalogue=await api("GET","/api/discover");
+   expect(catalogue.data.events.some((e:any)=>e.id===source.id)).toBe(false);
+   expect((await api("PUT","/api/events/"+source.id,eventBody("DELETED-UPDATE"),admin)).status).toBe(404);
+   expect((await api("POST","/api/events/"+source.id+"/checkout",{tickets:1},alice)).status).toBe(404);
+  }finally{source.startsAt=original;source.id=originalId}
+ });
  it("isolates demo administrator mutations from real events",async()=>{
   const d=await api("POST","/api/auth/demo-admin");expect(d.status).toBe(200);const token=d.data.session.accessToken;
   const rows=await api("GET","/api/events?scope=all",undefined,token);expect(rows.status).toBe(200);expect(rows.data.events.some((e:any)=>e.id===eventId)).toBe(false);
