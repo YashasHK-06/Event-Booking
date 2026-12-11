@@ -7,7 +7,7 @@ Full-stack event discovery and ticket booking system built for the Incubyte TDD 
 ## Features
 
 - Search and filter upcoming events by city, category, venue, date and price.
-- JWT authentication, interactive seating, mock payment, persistent bookings, PDF tickets and cancellation.
+- JWT authentication, interactive seating, mock payment, persistent bookings, QR-verifiable PDF tickets and cancellation.
 - Role-protected event and venue management, seat additions and an isolated recruiter admin dashboard.
 
 **Stack:** React, TypeScript, Tailwind, Express, MongoDB Atlas, Three.js, Vercel.
@@ -30,7 +30,7 @@ For the original quantity-only booking contract, enable `ASSESSMENT_DIRECT_BOOKI
 
 ## Demo
 
-Choose a sample event, register, complete mock payment and open My Tickets. For admin features, select **Explore as Demo Admin** in the [admin portal](https://event-booking-alpha-sepia.vercel.app/#admin). No personal admin credentials are needed. All payments and sample tickets are demonstrations.
+Choose a sample event, register, complete mock payment and open My Tickets. For admin features, select **Explore as Demo Admin** in the [admin portal](https://event-booking-alpha-sepia.vercel.app/#admin). No personal admin credentials are needed. All payments and sample tickets are demonstrations. Scan a ticket's QR code to check its recorded booking status; cancelled tickets are reported as cancelled. Verification links contain signed codes, not customer details, and do not grant real admission.
 
 ## Screenshots
 
