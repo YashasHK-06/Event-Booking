@@ -7,3 +7,9 @@ The assessment requires every AI session used on this kata, with complete, unedi
 - Other AI tools, if used: add their original logs or complete copies.
 
 Do not submit this manifest as a replacement for conversation history. Do not publish setup codes, database connection strings, passwords, personal account data or access tokens. The original ChatGPT exports cannot be created by this repository workflow.
+
+## ChatGPT share links supplied by the project owner
+
+- [Original ChatGPT conversation](https://chatgpt.com/share/6b1c208a-c860-83ee-a00a-45aa50af3e00) — owner-supplied share link. Public accessibility and complete session scope have not been independently confirmed. The owner must check that the shared conversation contains no credentials or other sensitive information before public submission.
+
+Additional original session links/exports are required if this link does not cover every ChatGPT session used in the assessment.
