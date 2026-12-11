@@ -35,6 +35,13 @@ describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
  },60000);
  afterAll(async()=>{if(server)await new Promise<void>(resolve=>server.close(()=>resolve()));if(uri){const {db,client}=await database();if(db.databaseName.startsWith("afterhours_test_"))await db.dropDatabase();await client.close()}},30000);
  const seats=async()=>(await api("GET","/api/events/"+eventId,undefined,alice)).data.event.availableSeats;
+ it("resolves public event details by stable database ID or seed code, independent of catalogue filters",async()=>{
+  const byId=await api("GET","/api/discover/event/"+eventId);
+  expect(byId.status).toBe(200);expect(byId.data.event.id).toBe(eventId);
+  const byCode=await api("GET","/api/discover/event/INTEGRATION-1");
+  expect(byCode.status).toBe(200);expect(byCode.data.event.id).toBe(eventId);
+  expect((await api("GET","/api/discover/event/missing-id")).status).toBe(404);
+ });
  it("requires authentication and enforces admin role",async()=>{
   expect((await api("GET","/api/events")).status).toBe(401);
   expect((await api("POST","/api/events",eventBody("DENIED"),alice)).status).toBe(403);
