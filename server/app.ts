@@ -3,7 +3,7 @@ import {activeHolds,replaceHold,heldByOthers} from "../src/lib/domain/holds.mjs"
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import {randomUUID,createHash,timingSafeEqual} from "node:crypto";
+import {randomUUID,createHash,createHmac,timingSafeEqual} from "node:crypto";
 import {adminSetupAllowed} from "../src/lib/domain/access-policy.js";
 import {bookingPrice} from "../src/lib/domain/pricing.js";
 import {checkoutMatches,scopeCollection,canDemoAccess} from "../src/lib/domain/checkout-policy.js";
@@ -22,7 +22,9 @@ const problem=(status:number,message:string)=>Object.assign(new Error(message),{
 const wrap=(fn:any)=>(req:any,res:any,next:any)=>Promise.resolve(fn(req,res)).catch(next);
 const reducedSeats=(e:any)=>eventRetired(e,[...(e.occupied||[]),...activeHolds(e.holds).flatMap(h=>h.seats)]);
 const publicEvent=(e:any)=>{const {_id,occupied,holds,...event}=e;return {...event,availableSeats:Math.max(0,event.availableSeats-reducedSeats(e).length)}};
-const publicBooking=(b:any)=>{const {_id,userId,...booking}=b;return booking};
+const verificationCode=(b:any)=>createHmac("sha256",process.env.JWT_SECRET!).update("afterhours-ticket-v1:"+b.id+":"+b.ticketRef).digest("hex");
+const publicBooking=(b:any)=>{const {_id,userId,...booking}=b;return {...booking,...(b.paymentStatus==="simulated_paid"?{verificationCode:verificationCode(b)}:{})}};
+
 const clean=(v:unknown)=>typeof v==="string"?v.trim():"";
 const escapeRegex=(v:string)=>v.replace(/[.*+?^$\u007b\u007d()|[\]\\]/g,"\\$&");
 const parsed=(schema:any,input:unknown)=>{const p=schema.safeParse(input);if(!p.success)throw problem(422,p.error.issues[0]?.message||"Invalid input");return p.data};
@@ -174,6 +176,14 @@ app.post("/api/events/:id/book",wrap(async(req:any,res:any)=>{
   }
  }));
  res.status(201).json({booking:publicBooking(booking)});
+}));
+app.get("/api/tickets/verify/:ref/:code",wrap(async(req:any,res:any)=>{
+ const ref=String(req.params.ref),code=String(req.params.code);
+ if(!/^[A-Z0-9-]{12}$/.test(ref)||!/^[a-f0-9]{64}$/.test(code))throw problem(404,"Ticket not found");
+ const {db}=await database();
+ const booking=await db.collection("bookings").findOne({ticketRef:ref,paymentStatus:"simulated_paid"});
+ if(!booking||!timingSafeEqual(Buffer.from(code,"hex"),Buffer.from(verificationCode(booking),"hex")))throw problem(404,"Ticket not found");
+ res.json({status:booking.status,testOnly:true,ticketRef:booking.ticketRef,eventTitle:booking.event?.title||"Event",quantity:booking.quantity});
 }));
 app.get("/api/bookings/me",wrap(async(req:any,res:any)=>{const u=await caller(req),{db}=await database();const rows=await db.collection("bookings").find({userId:u.id}).sort({createdAt:-1}).toArray();const events=await db.collection("events").find({id:{$in:rows.map(b=>b.eventId)}}).toArray();res.json({bookings:rows.map(b=>publicBooking({...b,event:events.find(e=>e.id===b.eventId)?publicEvent(events.find(e=>e.id===b.eventId)):b.event}))})}));
 app.post("/api/bookings/:id/cancel",wrap(async(req:any,res:any)=>{const u=await caller(req),{db,client}=await database();let booking:any;await client.withSession(async s=>s.withTransaction(async()=>{const b=await db.collection("bookings").findOne({id:req.params.id,userId:u.id},{session:s});if(!b)throw problem(404,"Booking not found");if(b.status!=="confirmed")throw problem(409,"Already cancelled");const e=await db.collection("events").findOne({id:b.eventId},{session:s});if(!e||Date.parse(e.startsAt)<=Date.now())throw problem(422,"Event has started");await db.collection("events").updateOne({id:e.id},{$inc:{availableSeats:b.quantity},$pull:{occupied:{$in:b.seatIds}}} as any,{session:s});booking=await db.collection("bookings").findOneAndUpdate({id:b.id,status:"confirmed"},{$set:{status:"cancelled",cancelledAt:new Date().toISOString()}},{session:s,returnDocument:"after"})}));res.json({booking:publicBooking(booking)})}));
