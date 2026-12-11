@@ -38,3 +38,13 @@ Run `npm test` for domain tests. To include the real integration tests, provisio
 ## Limits
 
 The latest observed run verifies the REST API on a disposable database, not a production browser journey. Desktop catalogue, admin entry and mobile catalogue screenshots are genuine public website captures from December 11. Interactive browser checkout and admin dashboard walkthrough still require separate verification. No code-coverage percentage or unexecuted browser test result is claimed.
+
+## Browser verification — subsequent passing run
+
+**Run:** [48791249277](https://github.com/YashasHK-06/Event-Booking/actions/runs/48791249277), 11 December 2026, 13:22 UTC. Revision [81d40166a6e47827f991beeac99ee7073a8d49de](https://github.com/YashasHK-06/Event-Booking/commit/81d40166a6e47827f991beeac99ee7073a8d49de).
+
+This run repeated all 79 tests successfully, compiled the frontend, and passed the Chromium browser walkthrough. The walkthrough verified guest ticket access guard, customer registration, failed payment with no ticket or inventory change, successful checkout, PDF download, booking persistence across sign-out/sign-in, cancellation and inventory restoration, recruiter dashboard access, and mobile catalogue without horizontal overflow. The walkthrough used a separate disposable database and local servers, not production data.
+
+[Browser evidence artifact (six captured screenshots)](https://github.com/YashasHK-06/Event-Booking/actions/runs/48791249277/artifacts/16526555303) — artifact expires March 11, 2027. The three public deployment screenshots in this repository remain available independently of artifact retention.
+
+Browser testing on Chromium does not establish compatibility with every browser or device. Live production health was separately verified; the browser walkthrough did not mutate production data.
