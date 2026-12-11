@@ -48,3 +48,11 @@ This run repeated all 79 tests successfully, compiled the frontend, and passed t
 [Browser evidence artifact (six captured screenshots)](https://github.com/YashasHK-06/Event-Booking/actions/runs/48791249277/artifacts/16526555303) — artifact expires March 11, 2027. The three public deployment screenshots in this repository remain available independently of artifact retention.
 
 Browser testing on Chromium does not establish compatibility with every browser or device. Live production health was separately verified; the browser walkthrough did not mutate production data.
+
+## Latest hardening verification (11 December 2026)
+
+[Passing CI run 48811483946](https://github.com/YashasHK-06/Event-Booking/actions/runs/48811483946), tested revision 36528e87db526e38b0326c62ade65e176e282dcf. **83 distinct automated tests passed** (28 Node, 55 Vitest); zero failures. Coverage reruns the same Vitest tests and is not counted twice. The Chromium browser walkthrough and frontend compilation passed. [Browser evidence](https://github.com/YashasHK-06/Event-Booking/actions/runs/48811483946/artifacts/16536737099).
+
+Measured V8 coverage: 45.27% statements, 74.64% branches, 64.93% functions, 45.27% lines across the configured backend/domain scope. Backend app.ts: 93.78% lines; checkout service: 100% lines, 83.33% branches. Overall coverage remains below the 90% aspiration. The scope includes files exercised outside Vitest, so it is not combined coverage of both runners.
+
+[Recorded red regression run](https://github.com/YashasHK-06/Event-Booking/actions/runs/48810724940) failed because deleted imported events returned 200 rather than 404; the later passing run covers the fix, checkout locking and expiry. See [hardening notes](assessment-hardening.md). Physical-device QR scanning is not verified.
