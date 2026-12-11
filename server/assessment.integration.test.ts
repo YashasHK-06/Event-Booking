@@ -85,6 +85,11 @@ describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
   const request={tickets:1,checkoutId:q.data.checkout.id,paymentAction:"simulate-success"};
   expect((await api("POST","/api/events/"+eventId+"/book",request,bob)).status).toBe(402);
   const paid=await api("POST","/api/events/"+eventId+"/book",request,alice);expect(paid.status).toBe(201);expect(paid.data.booking.paymentStatus).toBe("simulated_paid");expect(paid.data.booking.payableMinor).toBe(10118);
+  const verificationPath="/api/tickets/verify/"+paid.data.booking.ticketRef+"/"+paid.data.booking.verificationCode;
+  expect(paid.data.booking.verificationCode).toMatch(/^[a-f0-9]{64}$/);
+  const verified=await api("GET",verificationPath);
+  expect(verified.status).toBe(200);expect(verified.data.status).toBe("confirmed");expect(verified.data.testOnly).toBe(true);expect(verified.data.userId).toBeUndefined();expect(verified.data.email).toBeUndefined();
+  expect((await api("GET","/api/tickets/verify/"+paid.data.booking.ticketRef+"/"+"0".repeat(64))).status).toBe(404);
   const retry=await api("POST","/api/events/"+eventId+"/book",request,alice);expect(retry.data.booking.id).toBe(paid.data.booking.id);expect(await seats()).toBe(3);
  });
  it("creates persistent mock inventory for external listings and books a fake seat only after checkout",async()=>{
@@ -103,6 +108,7 @@ describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
   expect((await api("GET",path)).data.event.availableSeats).toBe(199);
   expect((await api("GET","/api/bookings/me",undefined,alice)).data.bookings.some((x:any)=>x.id===b.data.booking.id)).toBe(true);
   expect((await api("POST","/api/bookings/"+b.data.booking.id+"/cancel",undefined,alice)).status).toBe(200);
+  const checked=await api("GET","/api/tickets/verify/"+b.data.booking.ticketRef+"/"+b.data.booking.verificationCode);expect(checked.status).toBe(200);expect(checked.data.status).toBe("cancelled");
   expect((await api("GET",path)).data.event.availableSeats).toBe(200);
   }finally{source.startsAt=originalStart}
  });
