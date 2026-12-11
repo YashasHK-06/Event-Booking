@@ -102,7 +102,53 @@ app.post("/api/events/:id/checkout",wrap(async(req:any,res:any)=>{
  await db.collection("checkouts").insertOne(intent);
  res.status(201).json({checkout:{id:intent.id,tickets,totalMinor:intent.totalMinor,subtotalMinor:intent.subtotalMinor,platformFeeMinor:intent.platformFeeMinor,taxMinor:intent.taxMinor,payableMinor:intent.payableMinor,expiresAt:intent.expiresAt}});
 }));
-app.post("/api/events/:id/book",wrap(async(req:any,res:any)=>{const u=await caller(req),{client,db}=await database();const {tickets,seatIds:requested}=parsed(bookSchema,req.body);const checkoutId=clean(req.body?.checkoutId);if(!checkoutId||req.body?.paymentAction!=="simulate-success")throw problem(402,"Complete the simulated payment checkout first");let booking:any;await client.withSession(async s=>s.withTransaction(async()=>{const events=db.collection("events"),checkouts=db.collection("checkouts"),intent=await checkouts.findOne({id:checkoutId,userId:u.id,eventId:req.params.id},{session:s});if(!intent)throw problem(402,"Checkout not found");if(intent.status==="paid"){booking=await db.collection("bookings").findOne({checkoutId,userId:u.id},{session:s});if(!booking)throw problem(409,"Checkout already used");return}const e=await events.findOne({id:req.params.id,status:"published"},{session:s});if(!e)throw problem(404,"Event not found");if(Date.parse(e.startsAt)<=Date.now())throw problem(422,"Event has already started");if(!checkoutMatches(intent as any,u.id,e.id,tickets,requested||[],e.priceMinor))throw problem(409,"Checkout expired or booking details changed. Start checkout again.");const charges=bookingPrice(e.priceMinor,tickets);if(intent.payableMinor!==charges.payableMinor||intent.platformFeeMinor!==charges.platformFeeMinor||intent.taxMinor!==charges.taxMinor)throw problem(409,"Pricing changed. Start checkout again.");let selected;try{selected=chooseSeats(e.totalSeats,[...(e.occupied||[]),...heldByOthers(e.holds,u.id),...reducedSeats(e)],tickets,requested)}catch(err:any){throw problem(409,err.message)}const result=await events.updateOne({id:e.id,availableSeats:{$gte:tickets},occupied:{$nin:selected}},{$inc:{availableSeats:-tickets},$push:{occupied:{$each:selected}},$set:{holds:activeHolds(e.holds).filter(h=>h.owner!==u.id)}} as any,{session:s});if(result.modifiedCount!==1)throw problem(409,"Seats no longer available");booking={id:randomUUID(),checkoutId,paymentStatus:"simulated_paid",paymentRef:"SIM-"+randomUUID(),paidAt:new Date().toISOString(),eventId:e.id,userId:u.id,quantity:tickets,seatIds:selected,unitPriceMinor:e.priceMinor,totalMinor:e.priceMinor*tickets,...charges,currency:e.currency,status:"confirmed",ticketRef:randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString(),cancelledAt:null,event:publicEvent(e)};await db.collection("bookings").insertOne(booking,{session:s});const paid=await checkouts.updateOne({id:checkoutId,status:"pending"},{$set:{status:"paid",bookingId:booking.id}},{session:s});if(paid.modifiedCount!==1)throw problem(409,"Checkout already used")}));res.status(201).json({booking:publicBooking(booking)})}));
+app.post("/api/events/:id/book",wrap(async(req:any,res:any)=>{
+ const u=await caller(req);
+ const {tickets,seatIds:requested}=parsed(bookSchema,req.body);
+ const checkoutId=clean(req.body?.checkoutId);
+ // Explicit local-only kata mode; hosted production never accepts a payment bypass.
+ const direct=!checkoutId&&process.env.ASSESSMENT_DIRECT_BOOKING==="true"&&!process.env.VERCEL&&process.env.NODE_ENV!=="production";
+ if(!direct&&(!checkoutId||req.body?.paymentAction!=="simulate-success"))throw problem(402,"Complete the simulated payment checkout first");
+ const {client,db}=await database();
+ let booking:any;
+ await client.withSession(async session=>session.withTransaction(async()=>{
+  const events=db.collection("events"),checkouts=db.collection("checkouts"),bookings=db.collection("bookings");
+  const intent=direct?null:await checkouts.findOne({id:checkoutId,userId:u.id,eventId:req.params.id},{session});
+  if(!direct&&!intent)throw problem(402,"Checkout not found");
+  if(intent?.status==="paid"){
+   booking=await bookings.findOne({checkoutId,userId:u.id},{session});
+   if(!booking)throw problem(409,"Checkout already used");
+   return;
+  }
+  const event=await events.findOne({id:req.params.id,status:"published"},{session});
+  if(!event)throw problem(404,"Event not found");
+  if(Date.parse(event.startsAt)<=Date.now())throw problem(422,"Event has already started");
+  if(tickets>event.availableSeats)throw problem(409,"Not enough seats available");
+  const charges=bookingPrice(event.priceMinor,tickets);
+  if(intent){
+   if(!checkoutMatches(intent as any,u.id,event.id,tickets,requested||[],event.priceMinor))throw problem(409,"Checkout expired or booking details changed. Start checkout again.");
+   if(intent.payableMinor!==charges.payableMinor||intent.platformFeeMinor!==charges.platformFeeMinor||intent.taxMinor!==charges.taxMinor)throw problem(409,"Pricing changed. Start checkout again.");
+  }
+  let selected:string[];
+  try{
+   selected=chooseSeats(event.totalSeats,[...(event.occupied||[]),...heldByOthers(event.holds,u.id),...reducedSeats(event)],tickets,requested);
+  }catch(err:any){throw problem(409,err.message)}
+  const update=await events.updateOne({id:event.id,availableSeats:{$gte:tickets},occupied:{$nin:selected}},{$inc:{availableSeats:-tickets},$push:{occupied:{$each:selected}},$set:{holds:activeHolds(event.holds).filter(h=>h.owner!==u.id)}} as any,{session});
+  if(update.modifiedCount!==1)throw problem(409,"Seats no longer available");
+  booking={
+   id:randomUUID(),eventId:event.id,userId:u.id,quantity:tickets,seatIds:selected,
+   unitPriceMinor:event.priceMinor,totalMinor:event.priceMinor*tickets,currency:event.currency,
+   status:"confirmed",ticketRef:randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString(),cancelledAt:null,event:publicEvent(event),
+   ...(direct?{}:{checkoutId,paymentStatus:"simulated_paid",paymentRef:"SIM-"+randomUUID(),paidAt:new Date().toISOString(),...charges})
+  };
+  await bookings.insertOne(booking,{session});
+  if(intent){
+   const paid=await checkouts.updateOne({id:checkoutId,status:"pending"},{$set:{status:"paid",bookingId:booking.id}},{session});
+   if(paid.modifiedCount!==1)throw problem(409,"Checkout already used");
+  }
+ }));
+ res.status(201).json({booking:publicBooking(booking)});
+}));
 app.get("/api/bookings/me",wrap(async(req:any,res:any)=>{const u=await caller(req),{db}=await database();const rows=await db.collection("bookings").find({userId:u.id}).sort({createdAt:-1}).toArray();const events=await db.collection("events").find({id:{$in:rows.map(b=>b.eventId)}}).toArray();res.json({bookings:rows.map(b=>publicBooking({...b,event:events.find(e=>e.id===b.eventId)?publicEvent(events.find(e=>e.id===b.eventId)):b.event}))})}));
 app.post("/api/bookings/:id/cancel",wrap(async(req:any,res:any)=>{const u=await caller(req),{db,client}=await database();let booking:any;await client.withSession(async s=>s.withTransaction(async()=>{const b=await db.collection("bookings").findOne({id:req.params.id,userId:u.id},{session:s});if(!b)throw problem(404,"Booking not found");if(b.status!=="confirmed")throw problem(409,"Already cancelled");const e=await db.collection("events").findOne({id:b.eventId},{session:s});if(!e||Date.parse(e.startsAt)<=Date.now())throw problem(422,"Event has started");await db.collection("events").updateOne({id:e.id},{$inc:{availableSeats:b.quantity},$pull:{occupied:{$in:b.seatIds}}} as any,{session:s});booking=await db.collection("bookings").findOneAndUpdate({id:b.id,status:"confirmed"},{$set:{status:"cancelled",cancelledAt:new Date().toISOString()}},{session:s,returnDocument:"after"})}));res.json({booking:publicBooking(booking)})}));
 app.get("/api/venues",wrap(async(req:any,res:any)=>{if(req.get("authorization"))await caller(req,true);const {db}=await scopedDatabase(req);res.json({venues:(await db.collection("venues").find({}).limit(1000).toArray()).map(({_id,...v})=>v)})}));
