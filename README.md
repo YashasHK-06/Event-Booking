@@ -26,7 +26,7 @@ npm run dev
 
 Before starting, set `MONGODB_URI`, `MONGODB_DB` and a random `JWT_SECRET` (32+ characters) in `.env`. Configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters) for local admin access. The frontend runs on port 5173 and Express on 3001. On Windows use `Copy-Item .env.example .env`. See the [setup and API guide](docs/setup-and-api.md) for all variables and endpoint examples.
 
-For the original quantity-only booking contract, enable `ASSESSMENT_DIRECT_BOOKING=true` in local non-production evaluation only. Hosted booking requires mock checkout. External event listings link to their source; only database-backed events can be reserved here.
+For the original quantity-only booking contract, enable `ASSESSMENT_DIRECT_BOOKING=true` in local non-production evaluation only. Hosted booking requires mock checkout. Public event listings are converted to clearly labelled mock inventory in MongoDB. All upcoming events with available demo seats can be reserved after sign-in and mock checkout. No genuine tickets or admission are provided.
 
 ## Demo
 
