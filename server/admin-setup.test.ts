@@ -7,6 +7,10 @@ describe("administrator registration",()=>{
   expect(adminSetupAllowed("other@example.com",secret,"owner@example.com",secret)).toBe(false);
   expect(adminSetupAllowed("owner@example.com","wrong","owner@example.com",secret)).toBe(false);
  });
+ it("accepts a matching code with surrounding paste whitespace",()=>{
+  const secret="a-long-unique-setup-secret";
+  expect(adminSetupAllowed("owner@example.com","  "+secret+"\n","owner@example.com",secret)).toBe(true);
+ });
  it("allows only the configured owner with the matching code",()=>{
   const secret="a-long-unique-setup-secret";
   expect(adminSetupAllowed("OWNER@example.com",secret,"owner@example.com",secret)).toBe(true);
