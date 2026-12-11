@@ -86,6 +86,20 @@ describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
   const paid=await api("POST","/api/events/"+eventId+"/book",request,alice);expect(paid.status).toBe(201);expect(paid.data.booking.paymentStatus).toBe("simulated_paid");expect(paid.data.booking.payableMinor).toBe(10118);
   const retry=await api("POST","/api/events/"+eventId+"/book",request,alice);expect(retry.data.booking.id).toBe(paid.data.booking.id);expect(await seats()).toBe(3);
  });
+ it("creates persistent mock inventory for external listings and books a fake seat only after checkout",async()=>{
+  const path="/api/discover/event/external-curated-kannada-run";
+  const a=await api("GET",path);expect(a.status).toBe(200);
+  const e=a.data.event;expect(e.isDemo).toBe(true);expect(e.externalUrl).toBeUndefined();expect(e.priceMinor).toBe(79900);expect(e.availableSeats).toBe(200);
+  const id=e.id;const route="/api/events/"+id;
+  expect((await api("POST",route+"/checkout",{tickets:1})).status).toBe(401);
+  const q=await api("POST",route+"/checkout",{tickets:1},alice);expect(q.status).toBe(201);
+  const b=await api("POST",route+"/book",{tickets:1,checkoutId:q.data.checkout.id,paymentAction:"simulate-success"},alice);
+  expect(b.status).toBe(201);expect(b.data.booking.paymentStatus).toBe("simulated_paid");expect(b.data.booking.event.isDemo).toBe(true);
+  expect((await api("GET",path)).data.event.availableSeats).toBe(199);
+  expect((await api("GET","/api/bookings/me",undefined,alice)).data.bookings.some((x:any)=>x.id===b.data.booking.id)).toBe(true);
+  expect((await api("POST","/api/bookings/"+b.data.booking.id+"/cancel",undefined,alice)).status).toBe(200);
+  expect((await api("GET",path)).data.event.availableSeats).toBe(200);
+ });
  it("isolates demo administrator mutations from real events",async()=>{
   const d=await api("POST","/api/auth/demo-admin");expect(d.status).toBe(200);const token=d.data.session.accessToken;
   const rows=await api("GET","/api/events?scope=all",undefined,token);expect(rows.status).toBe(200);expect(rows.data.events.some((e:any)=>e.id===eventId)).toBe(false);
