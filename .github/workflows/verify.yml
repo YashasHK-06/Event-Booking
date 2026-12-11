@@ -35,6 +35,34 @@ jobs:
         run: npm test
       - name: Compile frontend
         run: npx vite build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser walkthrough against disposable database
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+          MONGODB_DB: afterhours_browser_test
+          JWT_SECRET: browser-test-only-signing-secret-0123456789
+          ADMIN_EMAIL: reviewer-admin@example.test
+          ADMIN_PASSWORD: browser-test-only-admin-password
+          ASSESSMENT_DIRECT_BOOKING: 'false'
+          SEED_DEMO: 'false'
+          DEMO_ADMIN_ENABLED: 'true'
+        run: |
+          npm run dev > /tmp/afterhours-browser-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3001/api/health | grep -q '"databaseConfigured":true' && curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
+            sleep 2
+          done
+          npm run test:browser || (cat /tmp/afterhours-browser-server.log; exit 1)
+      - name: Upload real browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: browser-evidence
+          path: browser-evidence/
+          if-no-files-found: ignore
       - name: Stop isolated MongoDB
         if: always()
         run: docker rm -f afterhours-test-mongo || true
