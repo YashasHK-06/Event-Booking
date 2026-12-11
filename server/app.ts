@@ -3,7 +3,8 @@ import {activeHolds,replaceHold,heldByOthers} from "../src/lib/domain/holds.mjs"
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash,timingSafeEqual} from "node:crypto";
+import {adminSetupAllowed} from "../src/lib/domain/access-policy.js";
 import {Binary} from "mongodb";
 import {database} from "./mongo.js";
 import {eventInputSchema,bookSchema,addSeatsSchema,authSchema} from "../src/lib/api/contract.js";
@@ -29,7 +30,19 @@ function queryFilter(q:any){const f:any={status:"published",startsAt:{$gt:new Da
 app.get("/api/health",wrap(async(_req:any,res:any)=>{let connected=false;if(cfg())try{const {db}=await database();await db.command({ping:1});connected=true}catch{}res.json({status:"ok",databaseConfigured:connected,externalConfigured:!!process.env.TICKETMASTER_API_KEY})}));
 app.get("/api/discover",wrap(async(req:any,res:any)=>{let own:any[]=[];if(cfg()){const {db}=await database();own=(await db.collection("events").find(queryFilter(req.query)).sort({startsAt:1}).limit(500).toArray()).map(publicEvent)}let external:any[]=[];let externalError=false;try{external=await externalEvents(req.query)}catch{externalError=true}res.json({events:[...own,...filterCatalogue(curated,req.query),...filterCatalogue(external,req.query)].sort((a,b)=>a.startsAt.localeCompare(b.startsAt)),externalError,databaseConfigured:cfg()})}));
 app.use("/api",(req,res,next)=>{if(!cfg()){res.status(503).json({error:"MongoDB is not configured. Booking is unavailable."});return}next()});
-app.post("/api/auth/register",wrap(async(req:any,res:any)=>{const a=parsed(authSchema,req.body),{db}=await database();const user={id:randomUUID(),email:a.email.toLowerCase(),name:a.name||"",role:"customer",passwordHash:await bcrypt.hash(a.password,12)};await db.collection("users").insertOne(user);res.status(201).json({...sign(user),confirmationRequired:false})}));
+app.post("/api/auth/register",wrap(async(req:any,res:any)=>{const a=parsed(authSchema,req.body),{db}=await database();if(process.env.ADMIN_SETUP_EMAIL?.trim().toLowerCase()===a.email.toLowerCase())throw problem(403,"Use the administrator portal for this email");const user={id:randomUUID(),email:a.email.toLowerCase(),name:a.name||"",role:"customer",passwordHash:await bcrypt.hash(a.password,12)};await db.collection("users").insertOne(user);res.status(201).json({...sign(user),confirmationRequired:false})}));
+app.post("/api/auth/admin/register",wrap(async(req:any,res:any)=>{
+ const a=parsed(authSchema,req.body);
+ const code=req.body?.setupCode,secret=process.env.ADMIN_SETUP_CODE;
+ const digest=(v:string)=>createHash("sha256").update(v).digest();
+ if(typeof code!=="string"||!secret||!timingSafeEqual(digest(code),digest(secret))||!adminSetupAllowed(a.email,code,process.env.ADMIN_SETUP_EMAIL,secret))throw problem(403,"Administrator setup is not authorized");
+ if(a.password.length<12||Buffer.byteLength(a.password,"utf8")>72)throw problem(422,"Use an administrator password of at least 12 characters and at most 72 bytes");
+ const {db}=await database();
+ if(await db.collection("users").findOne({role:"admin"}))throw problem(409,"Administrator setup is already complete. Sign in instead.");
+ const user={id:randomUUID(),email:a.email.toLowerCase(),name:a.name||"Administrator",role:"admin",passwordHash:await bcrypt.hash(a.password,12)};
+ await db.collection("users").insertOne(user);
+ res.status(201).json(sign(user));
+}));
 app.post("/api/auth/login",wrap(async(req:any,res:any)=>{const a=parsed(authSchema,req.body),{db}=await database();const user=await db.collection("users").findOne({email:a.email.toLowerCase()});if(!user||!await bcrypt.compare(a.password,user.passwordHash))throw problem(401,"Incorrect email or password");res.json(sign(user))}));
 app.get("/api/auth/me",wrap(async(req:any,res:any)=>{const u=await caller(req);res.json({id:u.id,email:u.email,role:u.role})}));
 app.get("/api/events/search",wrap(async(req:any,res:any)=>{await caller(req);const {db}=await database();res.json({events:(await db.collection("events").find(queryFilter(req.query)).sort({startsAt:1}).limit(500).toArray()).map(publicEvent)})}));
