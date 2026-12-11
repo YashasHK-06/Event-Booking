@@ -12,6 +12,7 @@ import {database} from "./mongo.js";
 import {eventInputSchema,bookSchema,addSeatsSchema,authSchema} from "../src/lib/api/contract.js";
 import {seatIds,chooseSeats} from "../src/lib/domain/seat-plan.mjs";
 import {externalEvents} from "./external.js";
+import {ensureDemoInventory} from "./demo-inventory.js";
 import {curated,filterCatalogue} from "../src/lib/curated.js";
 export const app=express();
 app.disable("x-powered-by");
@@ -49,11 +50,25 @@ async function scopedDatabase(req:any){
 async function caller(req:any,admin=false){if(req.demoAdmin)return req.demoAdmin;const token=req.get("authorization")?.replace(/^Bearer /,"");if(!token)throw problem(401,"Sign in required");let id;try{id=jwt.verify(token,process.env.JWT_SECRET!,{algorithms:["HS256"]}).sub}catch{throw problem(401,"Invalid or expired token")}const {db}=await database();const user=await db.collection("users").findOne({id});if(!user)throw problem(401,"Account not found");if(admin&&user.role!=="admin")throw problem(403,"Admin access required");return user}
 function queryFilter(q:any){const f:any={status:"published",startsAt:{$gt:new Date().toISOString()}};if(clean(q.city)&&q.city!=="All cities")f.city=clean(q.city);if(clean(q.category))f.category=clean(q.category);if(clean(q.q)){const rx=new RegExp(escapeRegex(clean(q.q).slice(0,150)),"i");f.$or=[{title:rx},{description:rx},{venueName:rx},{code:rx}]}if(clean(q.venue))f.venueName=new RegExp(escapeRegex(clean(q.venue).slice(0,150)),"i");if(clean(q.from)&&Number.isFinite(Date.parse(q.from)))f.startsAt.$gte=new Date(q.from).toISOString();if(clean(q.to)&&Number.isFinite(Date.parse(q.to)))f.startsAt.$lte=new Date(q.to).toISOString();if(clean(q.minPrice)&&Number.isFinite(Number(q.minPrice)))f.priceMinor={$gte:Number(q.minPrice)};if(clean(q.maxPrice)&&Number.isFinite(Number(q.maxPrice)))f.priceMinor={...(f.priceMinor||{}),$lte:Number(q.maxPrice)};return f}
 app.get("/api/health",wrap(async(_req:any,res:any)=>{let connected=false;if(cfg())try{const {db}=await database();await db.command({ping:1});connected=true}catch{}res.json({status:"ok",databaseConfigured:connected,adminSetupConfigured:!!process.env.ADMIN_SETUP_EMAIL&&/^[a-f0-9]{64}$/i.test(process.env.ADMIN_SETUP_CODE_SHA256?.trim()||""),externalConfigured:!!process.env.TICKETMASTER_API_KEY})}));
-app.get("/api/discover",wrap(async(req:any,res:any)=>{let own:any[]=[];if(cfg()){const {db}=await database();own=(await db.collection("events").find(queryFilter(req.query)).sort({startsAt:1}).limit(500).toArray()).map(publicEvent)}let external:any[]=[];let externalError=false;try{external=await externalEvents(req.query)}catch{externalError=true}res.json({events:[...own,...filterCatalogue(curated,req.query),...filterCatalogue(external,req.query)].sort((a,b)=>a.startsAt.localeCompare(b.startsAt)),externalError,databaseConfigured:cfg()})}));
+app.get("/api/discover",wrap(async(req:any,res:any)=>{
+ let external:any[]=[];let externalError=false;
+ try{external=await externalEvents(req.query)}catch{externalError=true}
+ const sources=[...curated,...external];
+ if(cfg()){
+  const {db}=await database();
+  // Persist source-based demo events without resetting existing seats or bookings.
+  await ensureDemoInventory(db,sources);
+  const own=(await db.collection("events").find(queryFilter(req.query)).sort({startsAt:1}).limit(500).toArray()).map(publicEvent);
+  return res.json({events:own,externalError,databaseConfigured:true});
+ }
+ res.json({events:filterCatalogue(sources,req.query),externalError,databaseConfigured:false});
+}));
 app.get("/api/discover/event/:id",wrap(async(req:any,res:any)=>{
  const key=clean(req.params.id).slice(0,150);
  if(cfg()){
   const {db}=await database();
+  const source=curated.find(e=>e.id===key);
+  if(source)await ensureDemoInventory(db,[source]);
   const event=await db.collection("events").findOne({status:"published",$or:[{id:key},{code:key.toUpperCase()}]});
   if(event)return res.json({event:publicEvent(event),databaseConfigured:true});
  }
