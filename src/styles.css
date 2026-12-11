@@ -431,3 +431,5 @@ input:not([type=checkbox]),select,textarea{background:var(--surface);color:var(-
 
 /* Recruiter access and simulated checkout */
 .demo-access{margin-top:24px;display:grid;gap:10px}.demo-access h3{margin:0}.checkout-page .switch{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0}.checkout-page .panel{display:flex;flex-direction:column;gap:16px}.checkout-page .button{justify-content:center}.checkout-page .booking-panel{align-self:start}.checkout-page .notice{margin:0}.digital-ticket small{display:block;overflow-wrap:anywhere}
+
+.price-breakdown{display:grid;gap:10px;width:100%;margin:12px 0;font-size:.88rem}.price-breakdown>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.price-breakdown>div>span{color:var(--muted)}.price-breakdown strong{white-space:nowrap;font-variant-numeric:tabular-nums}.price-breakdown .price-grand-total{border-top:1px solid var(--line);padding-top:12px;font-size:1.05rem}.price-breakdown .price-grand-total>span{color:inherit;font-weight:600}
