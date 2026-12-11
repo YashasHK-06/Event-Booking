@@ -15,7 +15,18 @@ export async function request<T>(path:string,method="GET",body?:unknown,auth=fal
   if(!response.ok)throw new Error(result.error||"Request failed");
   return result as T;
 }
-export function discover(filters:Filters){const p=new URLSearchParams();Object.entries(filters).forEach(([k,v])=>{if(v!==undefined&&v!=="")p.set(k,String(v))});return request<{events:ApiEvent[];databaseConfigured?:boolean}>("/api/discover?"+p)}
+type DiscoveryResult={events:ApiEvent[];databaseConfigured?:boolean};
+const discoveryInFlight=new Map<string,Promise<DiscoveryResult>>();
+export function discover(filters:Filters){
+ const p=new URLSearchParams();
+ Object.entries(filters).sort(([a],[b])=>a.localeCompare(b)).forEach(([k,v])=>{if(v!==undefined&&v!=="")p.set(k,String(v))});
+ const path="/api/discover?"+p;
+ const existing=discoveryInFlight.get(path);if(existing)return existing;
+ // Share concurrent identical reads only. Never retain a completed availability response.
+ const pending=request<DiscoveryResult>(path).finally(()=>discoveryInFlight.delete(path));
+ discoveryInFlight.set(path,pending);
+ return pending;
+}
 export const authApi={demoAdmin:()=>request<{user:User;session:Session}>("/api/auth/demo-admin","POST"),registerAdmin:(name:string,email:string,password:string,setupCode:string)=>request<{user:User;session:Session}>("/api/auth/admin/register","POST",{name,email,password,setupCode}),login:(email:string,password:string)=>request<{user:User;session:Session}>("/api/auth/login","POST",{email,password}),register:(name:string,email:string,password:string)=>request<{session:Session|null;confirmationRequired:boolean}>("/api/auth/register","POST",{name,email,password}),me:()=>request<User>("/api/auth/me","GET",undefined,true)};
 export const eventApi={all:()=>request<{events:ApiEvent[]}>("/api/events?scope=all","GET",undefined,true),create:(body:EventInput)=>request<{event:ApiEvent}>("/api/events","POST",body,true),update:(id:string,body:EventInput)=>request<{event:ApiEvent}>("/api/events/"+id,"PUT",body,true),remove:(id:string)=>request<void>("/api/events/"+id,"DELETE",undefined,true),seats:(id:string,auth=false)=>request<{capacity:number;occupied:string[];retired?:string[];held:string[];mine:string[];expiresAt:number|null}>("/api/events/"+id+"/seats","GET",undefined,auth),hold:(id:string,seatIds:string[])=>request<{held:string[];mine:string[];expiresAt:number|null}>("/api/events/"+id+"/holds","PUT",{seatIds},true),checkout:(id:string,tickets:number,seatIds?:string[])=>request<{checkout:PriceBreakdown&{id:string;tickets:number;totalMinor:number;expiresAt:number}}>("/api/events/"+id+"/checkout","POST",{tickets,seatIds},true),book:(id:string,tickets:number,seatIds:string[]|undefined,checkoutId:string)=>request<{booking:ApiBooking}>("/api/events/"+id+"/book","POST",{tickets,seatIds,checkoutId,paymentAction:"simulate-success"},true),add:(id:string,seats:number)=>request<{event:ApiEvent}>("/api/events/"+id+"/add-seats","POST",{seats},true)};
 export const bookingApi={mine:()=>request<{bookings:ApiBooking[]}>("/api/bookings/me","GET",undefined,true),cancel:(id:string)=>request<{booking:ApiBooking}>("/api/bookings/"+id+"/cancel","POST",undefined,true)};
