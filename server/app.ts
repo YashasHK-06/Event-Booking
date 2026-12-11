@@ -120,15 +120,27 @@ app.put("/api/events/:id",wrap(async(req:any,res:any)=>{await caller(req,true);c
 app.delete("/api/events/:id",wrap(async(req:any,res:any)=>{await caller(req,true);const {db,client}=await scopedDatabase(req);await client.withSession(async s=>s.withTransaction(async()=>{const e=await db.collection("events").findOne({id:req.params.id,status:{$ne:"deleted"}},{session:s});if(!e)throw problem(404,"Event not found");if(await db.collection("bookings").findOne({eventId:e.id},{session:s}))throw problem(409,"Event has booking history; unpublish it instead");await db.collection("events").updateOne({id:e.id},{$set:{status:"deleted",deletedAt:new Date().toISOString(),holds:[]}},{session:s})}));res.status(204).end()}));
 app.post("/api/events/:id/add-seats",wrap(async(req:any,res:any)=>{await caller(req,true);const {db}=await scopedDatabase(req);const {seats}=parsed(addSeatsSchema,req.body);const e=await db.collection("events").findOneAndUpdate({id:req.params.id,status:{$ne:"deleted"},totalSeats:{$lte:100000-seats}},{$inc:{totalSeats:seats,availableSeats:seats}},{returnDocument:"after"});if(!e)throw problem(409,"Event unavailable or capacity limit exceeded");res.json({event:publicEvent(e)})}));
 app.post("/api/events/:id/checkout",wrap(async(req:any,res:any)=>{
- const u=await caller(req),{db}=await database();
+ const u=await caller(req),{db,client}=await database();
  const {tickets,seatIds:requested}=parsed(bookSchema,req.body);
- const e=await db.collection("events").findOne({id:req.params.id,status:"published"});
- if(!e)throw problem(404,"Event not found");
- if(Date.parse(e.startsAt)<=Date.now())throw problem(422,"Event has already started");
- if(tickets>e.availableSeats)throw problem(409,"Not enough seats available");
- try{chooseSeats(e.totalSeats,[...(e.occupied||[]),...heldByOthers(e.holds,u.id),...reducedSeats(e)],tickets,requested)}catch(err:any){throw problem(409,err.message)}
- const intent={id:randomUUID(),userId:u.id,eventId:e.id,tickets,seatIds:requested||[],unitPriceMinor:e.priceMinor,totalMinor:e.priceMinor*tickets,...bookingPrice(e.priceMinor,tickets),expiresAt:Date.now()+5*60000,status:"pending"};
- await db.collection("checkouts").insertOne(intent);
+ let intent:any;
+ await client.withSession(async session=>session.withTransaction(async()=>{
+  const events=db.collection("events"),checkouts=db.collection("checkouts");
+  const e=await events.findOne({id:req.params.id,status:"published"},{session});
+  if(!e)throw problem(404,"Event not found");
+  if(Date.parse(e.startsAt)<=Date.now())throw problem(422,"Event has already started");
+  if(tickets>e.availableSeats)throw problem(409,"Not enough seats available");
+  const now=Date.now();
+  let selected:string[],holds:any[];
+  try{
+   selected=chooseSeats(e.totalSeats,[...(e.occupied||[]),...heldByOthers(e.holds,u.id,now),...reducedSeats(e)],tickets,requested);
+   holds=replaceHold(e.holds,u.id,selected,now);
+  }catch(err:any){throw problem(409,err.message)}
+  const expiresAt=holds.find(h=>h.owner===u.id).expiresAt;
+  intent={id:randomUUID(),userId:u.id,eventId:e.id,tickets,seatIds:requested||[],reservedSeatIds:selected,unitPriceMinor:e.priceMinor,totalMinor:e.priceMinor*tickets,...bookingPrice(e.priceMinor,tickets),expiresAt,status:"pending"};
+  await events.updateOne({id:e.id},{$set:{holds}},{session});
+  await checkouts.updateMany({userId:u.id,eventId:e.id,status:"pending"},{$set:{status:"superseded"}},{session});
+  await checkouts.insertOne(intent,{session});
+ }));
  res.status(201).json({checkout:{id:intent.id,tickets,totalMinor:intent.totalMinor,subtotalMinor:intent.subtotalMinor,platformFeeMinor:intent.platformFeeMinor,taxMinor:intent.taxMinor,payableMinor:intent.payableMinor,expiresAt:intent.expiresAt}});
 }));
 app.post("/api/events/:id/book",wrap(async(req:any,res:any)=>{
@@ -160,7 +172,12 @@ app.post("/api/events/:id/book",wrap(async(req:any,res:any)=>{
   }
   let selected:string[];
   try{
-   selected=chooseSeats(event.totalSeats,[...(event.occupied||[]),...heldByOthers(event.holds,u.id),...reducedSeats(event)],tickets,requested);
+   const reserved=intent?.reservedSeatIds as string[]|undefined;
+   if(reserved){
+    const hold=activeHolds(event.holds).find(h=>h.owner===u.id);
+    if(!hold||reserved.some(id=>!hold.seats.includes(id)))throw Error("Checkout seat hold expired or changed. Start checkout again.");
+   }
+   selected=chooseSeats(event.totalSeats,[...(event.occupied||[]),...heldByOthers(event.holds,u.id),...reducedSeats(event)],tickets,reserved||requested);
   }catch(err:any){throw problem(409,err.message)}
   const update=await events.updateOne({id:event.id,availableSeats:{$gte:tickets},occupied:{$nin:selected}},{$inc:{availableSeats:-tickets},$push:{occupied:{$each:selected}},$set:{holds:activeHolds(event.holds).filter(h=>h.owner!==u.id)}} as any,{session});
   if(update.modifiedCount!==1)throw problem(409,"Seats no longer available");
