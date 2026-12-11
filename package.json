@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "concurrently -k \"vite --host 0.0.0.0\" \"tsx watch server/dev.ts\"",
-    "build": "vite build && node scripts/city-photos.mjs",
-    "test": "node --test src/lib/domain/location.test.mjs src/lib/domain/browse-state.test.mjs src/lib/domain/tier-capacity.test.mjs src/lib/domain/discovery-layout.test.mjs src/lib/domain/holds.test.mjs src/lib/domain/seat-plan.test.mjs server/route-match.test.mjs && vitest run",
+    "build": "node scripts/event-photos.mjs && vite build && node scripts/city-photos.mjs",
+    "test": "node --test src/lib/domain/artwork-shuffle.test.mjs src/lib/domain/location.test.mjs src/lib/domain/browse-state.test.mjs src/lib/domain/tier-capacity.test.mjs src/lib/domain/discovery-layout.test.mjs src/lib/domain/holds.test.mjs src/lib/domain/seat-plan.test.mjs server/route-match.test.mjs && vitest run",
     "test:watch": "vitest",
     "start": "tsx server/dev.ts"
   },
