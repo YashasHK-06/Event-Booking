@@ -42,7 +42,7 @@ export type ApiEvent = {
 export type ApiBooking = {
   id: string; eventId: string; quantity: number; unitPriceMinor: number; totalMinor: number;
   currency: string; status: "confirmed" | "cancelled"; ticketRef: string; createdAt: string;
-  cancelledAt: string | null; event: ApiEvent | null; seatIds?: string[];
+  cancelledAt: string | null; event: ApiEvent | null; seatIds?: string[]; paymentStatus?: "simulated_paid"; paymentRef?: string; paidAt?: string;
 };
 export type ApiVenue = { id: string; name: string; city: string; address: string; capacity: number; isStadium: boolean };
 
