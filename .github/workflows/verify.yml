@@ -33,6 +33,17 @@ jobs:
         env:
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
         run: npm test
+      - name: Measure backend and domain coverage
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+        run: npm run test:coverage
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: backend-domain-coverage
+          path: coverage/
+          if-no-files-found: ignore
       - name: Compile frontend
         run: npx vite build
       - name: Install Chromium
