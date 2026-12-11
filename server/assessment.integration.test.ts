@@ -92,6 +92,23 @@ describe.skipIf(!uri)("REST API with a real MongoDB replica set",()=>{
   expect((await api("GET","/api/tickets/verify/"+paid.data.booking.ticketRef+"/"+"0".repeat(64))).status).toBe(404);
   const retry=await api("POST","/api/events/"+eventId+"/book",request,alice);expect(retry.data.booking.id).toBe(paid.data.booking.id);expect(await seats()).toBe(3);
  });
+ it("locks the final seat during checkout and prevents a second customer from holding it",async()=>{
+  const fresh=await api("POST","/api/events",eventBody("CHECKOUT-LOCK",1),admin);
+  expect(fresh.status).toBe(201);
+  const route="/api/events/"+fresh.data.event.id;
+  const results=await Promise.all([api("POST",route+"/checkout",{tickets:1},alice),api("POST",route+"/checkout",{tickets:1},bob)]);
+  expect(results.map(r=>r.status).sort()).toEqual([201,409]);
+  const winner=results[0].status===201?alice:bob,loser=winner===alice?bob:alice;
+  const intent=results.find(r=>r.status===201)!.data.checkout;
+  const {db}=await database();
+  await db.collection("checkouts").updateOne({id:intent.id},{$set:{expiresAt:Date.now()-1}});
+  await db.collection("events").updateOne({id:fresh.data.event.id},{$set:{holds:[]}});
+  expect((await api("POST",route+"/book",{tickets:1,checkoutId:intent.id,paymentAction:"simulate-success"},winner)).status).toBe(409);
+  const retry=await api("POST",route+"/checkout",{tickets:1},loser);expect(retry.status).toBe(201);
+  const booked=await api("POST",route+"/book",{tickets:1,checkoutId:retry.data.checkout.id,paymentAction:"simulate-success"},loser);
+  expect(booked.status).toBe(201);
+  expect((await api("GET",route,undefined,loser)).data.event.availableSeats).toBe(0);
+ });
  it("creates persistent mock inventory for external listings and books a fake seat only after checkout",async()=>{
   const source=curated.find(e=>e.id==="external-curated-kannada-run")!;
   const originalStart=source.startsAt;
