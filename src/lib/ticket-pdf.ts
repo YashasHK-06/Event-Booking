@@ -20,7 +20,12 @@ export function ticketPdf(booking:ApiBooking,simulated:boolean):string{
  "Status: "+booking.status.toUpperCase(),
  ...(event?[...wrap("Venue: "+(event.venueName||event.city)),...wrap("Date: "+date(event.startsAt))]:[]),
  "Quantity: "+booking.quantity,
- "Total: INR "+(booking.totalMinor/100).toFixed(2),
+ ...(booking.payableMinor!==undefined?[
+ "Ticket subtotal: INR "+((booking.subtotalMinor??booking.totalMinor)/100).toFixed(2),
+ "Platform fee: INR "+((booking.platformFeeMinor??0)/100).toFixed(2),
+ "Illustrative tax: INR "+((booking.taxMinor??0)/100).toFixed(2),
+ "Total payable: INR "+(booking.payableMinor/100).toFixed(2)
+ ]:["Total: INR "+(booking.totalMinor/100).toFixed(2)]),
  ...wrap("Seats: "+(booking.seatIds?.join(", ")||"General admission")),
  ...(simulated||event?.isDemo?["Sample reservation - not valid for admission","No payment collected"]:["Reservation record - no payment collected"]),
  ];
